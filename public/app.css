@@ -431,6 +431,9 @@ a.card:active { border-color: var(--orange); }
   text-decoration: none;
 }
 
+/* Five sections: the last one (Social Media) gets the whole row. */
+.section-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
 .section-btn[aria-current="page"] {
   background: var(--navy);
   border-color: var(--navy);
