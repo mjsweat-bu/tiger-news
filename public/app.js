@@ -171,7 +171,7 @@ const anyLive = () => SPORTS.some((s) => data?.sports?.[s]?.liveId);
 // Most recent finished (or live) games that have highlight clips, newest first.
 function gamesWithHighlights(sport, limit = 3) {
   const games = data?.sports?.[sport]?.games ?? [];
-  return games.filter((g) => (g.completed || g.state === 'in') && g.highlights?.length).slice(-limit).reverse();
+  return games.filter((g) => (g.completed || g.state === 'in') && (g.highlights?.length || g.longVideos?.length)).slice(-limit).reverse();
 }
 
 // ---------- routing ----------
@@ -338,6 +338,28 @@ function clipCard(g, clip) {
   </div>`;
 }
 
+// Long game videos from YouTube (SEC, ESPN College Football), attached to each game.
+const LONG_KIND_LABEL = {
+  condensed: 'Condensed game: the whole game, shortened',
+  full: 'Full game highlights',
+  highlights: 'Game highlights',
+};
+
+function longVideoCard(v) {
+  return `<a class="card story video" href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">
+    <img src="https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg" alt="" loading="lazy">
+    <span class="headline">▶ ${esc(LONG_KIND_LABEL[v.kind] ?? v.title)}</span>
+    <span class="meta">${esc(v.channel)} on YouTube</span>
+  </a>`;
+}
+
+// Until a long video turns up (or for games played before the app watched for them).
+function youtubeSearchButton(g) {
+  if (!g.completed || g.longVideos?.length) return '';
+  const q = `Auburn vs ${g.opponent?.name ?? ''} ${new Date(g.date).getFullYear()} full game highlights`;
+  return `<a class="btn" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">Find longer highlights on YouTube</a>`;
+}
+
 function listSection(key, title, items, cardFn, moreLabel, note = '', first = FIRST_SHOWN) {
   if (!items?.length) return '';
   const n = shown[key] ?? first;
@@ -471,10 +493,11 @@ function videosSection(sport, s) {
     ? `<h2>Game Highlights</h2>${games
         .map((g) => {
           const head = `${g.location === 'away' ? 'at' : 'vs.'} ${oppName(g)} · ${fmtDay(g.date, { long: false })}${g.completed ? ` · ${resultText(g)}` : ' · LIVE'}`;
-          const more = g.highlights.length > 1
-            ? `<a class="btn secondary" href="#/game/${sport}/${esc(g.id)}">All ${g.highlights.length} clips from this game</a>`
+          const clips = g.highlights ?? [];
+          const more = clips.length > 1
+            ? `<a class="btn secondary" href="#/game/${sport}/${esc(g.id)}">All ${clips.length} short clips from this game</a>`
             : '';
-          return `<h3>${esc(head)}</h3>${clipCard(g, g.highlights[0])}${more}`;
+          return `<h3>${esc(head)}</h3>${(g.longVideos ?? []).map(longVideoCard).join('')}${youtubeSearchButton(g)}${clips.length ? clipCard(g, clips[0]) : ''}${more}`;
         })
         .join('')}`
     : '';
@@ -516,7 +539,11 @@ function gameView(sport, id) {
     g.state !== 'pre' && g.note && esc(g.note),
     g.venue && `Where: <strong>${esc(g.venue)}</strong>`,
   ].filter(Boolean);
-  const clips = g.highlights?.length ? `<h2>Highlights</h2>${g.highlights.map((c) => clipCard(g, c)).join('')}` : '';
+  const long = (g.longVideos ?? []).map(longVideoCard).join('') + youtubeSearchButton(g);
+  const short = g.highlights?.length ? g.highlights.map((c) => clipCard(g, c)).join('') : '';
+  const clips = long || short
+    ? `<h2>Highlights</h2>${long}${short && long ? '<h3>Short clips</h3>' : ''}${short}`
+    : '';
   const noClipsYet = !clips && g.completed && Date.now() - new Date(g.date) < 2 * 86400000
     ? '<p class="empty">Highlights usually show up here within a few hours of the final whistle.</p>'
     : '';

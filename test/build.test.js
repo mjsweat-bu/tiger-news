@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildData, classifySport, isRecruiting, isTarget, asProfile, toVideo, cleanVideoTitle, recruitingDue, stripSourceSuffix, dedupeStories, toStory } from '../src/build.js';
-import { EXCLUDE_RE, YOUTUBE_CHANNELS } from '../src/config.js';
+import { buildData, classifySport, isRecruiting, isTarget, asProfile, toVideo, cleanVideoTitle, longVideoKind, gameForVideo, attachLongVideos, recruitingDue, stripSourceSuffix, dedupeStories, toStory } from '../src/build.js';
+import { EXCLUDE_RE, YOUTUBE_CHANNELS, LONG_VIDEO_CHANNELS } from '../src/config.js';
 import { fakeFetch } from './helpers.js';
 
 const NOW = new Date('2026-12-14T03:00:00Z');
@@ -186,4 +186,50 @@ test('buildData: videos from all three channels, and older ones are kept', async
   // ...until it's more than a month old.
   const third = await buildData({ now: new Date('2027-01-05T00:00:00Z'), prev: second, fetchImpl: fakeFetch() });
   assert.ok(!third.sports.football.videos.some((v) => v.videoId === 'old'));
+});
+
+// ---- long game videos (SEC condensed games, ESPN full game highlights) ----
+const [SEC, ESPNCFB] = LONG_VIDEO_CHANNELS;
+const ironBowl = { id: 'ib', date: '2026-11-28T20:30:00Z', completed: true, opponent: { name: 'Alabama' } };
+const msState = { id: 'ms', date: '2026-11-14T17:00:00Z', completed: true, opponent: { name: 'Mississippi State' } };
+const yt = (title, published, videoId = 'v1') => ({ title, published, videoId, url: `https://www.youtube.com/watch?v=${videoId}` });
+
+test('long video kinds: condensed game, full game highlights, game highlights', () => {
+  assert.equal(longVideoKind('Auburn Tigers vs. Alabama Crimson Tide | Condensed Game | 2026 SEC Football'), 'condensed');
+  assert.equal(longVideoKind('IRON BOWL: Auburn Tigers vs. Alabama Crimson Tide | Full Game Highlights | ESPN College Football'), 'full');
+  assert.equal(longVideoKind('Auburn Tigers vs. Alabama Crimson Tide | Game Highlights | 2026 SEC Football'), 'highlights');
+  assert.equal(longVideoKind('Byrum Brown SEC Co-Newcomer of the Year | Auburn Tigers | 2026 SEC Football'), null);
+  assert.equal(longVideoKind('Ellis Robinson Regular Season Highlights | Georgia Bulldogs | 2026 SEC Football'), null);
+});
+
+test('a long video is matched to the right game', () => {
+  const games = [msState, ironBowl];
+  const condensed = yt('Auburn Tigers vs. Alabama Crimson Tide | Condensed Game | 2026 SEC Football', '2026-11-29T15:00:00Z');
+  assert.equal(gameForVideo(condensed, SEC, 'football', games)?.id, 'ib');
+  const espn = yt('IRON BOWL: Auburn Tigers vs. Alabama Crimson Tide | Full Game Highlights | ESPN College Football', '2026-11-29T03:00:00Z');
+  assert.equal(gameForVideo(espn, ESPNCFB, 'football', games)?.id, 'ib');
+  // Too long after the game, another sport, someone else's game, or "Alabama State".
+  assert.equal(gameForVideo({ ...condensed, published: '2026-12-08T00:00:00Z' }, SEC, 'football', games), null);
+  assert.equal(gameForVideo(condensed, SEC, 'basketball', games), null);
+  assert.equal(gameForVideo(yt('Texas Longhorns vs. Georgia Bulldogs | Condensed Game | 2026 SEC Football', '2026-11-29T15:00:00Z'), SEC, 'football', games), null);
+  assert.equal(gameForVideo(yt("Auburn vs. Alabama State | Game Highlights | SEC Men's Basketball", '2026-11-29T15:00:00Z'), SEC, 'basketball', [ironBowl]), null);
+  // SEC titles must say the sport; ESPN College Football is always football.
+  assert.equal(gameForVideo(yt('Auburn vs. Alabama | Game Highlights', '2026-11-29T15:00:00Z'), SEC, 'football', games), null);
+  assert.equal(gameForVideo(yt('Auburn vs. Alabama | Game Highlights', '2026-11-29T15:00:00Z'), ESPNCFB, 'football', games)?.id, 'ib');
+});
+
+test('long videos are kept once found, condensed game first', () => {
+  const feeds = [
+    [yt('Auburn Tigers vs. Alabama Crimson Tide | Game Highlights | 2026 SEC Football', '2026-11-29T05:00:00Z', 'hl'),
+     yt('Auburn Tigers vs. Alabama Crimson Tide | Condensed Game | 2026 SEC Football', '2026-11-29T15:00:00Z', 'cg')],
+    [yt('IRON BOWL: Auburn Tigers vs. Alabama Crimson Tide | Full Game Highlights | ESPN College Football', '2026-11-29T03:00:00Z', 'fg')],
+  ];
+  const games = attachLongVideos([structuredClone(ironBowl), structuredClone(msState)], [], feeds, 'football');
+  assert.deepEqual(games[0].longVideos.map((v) => [v.videoId, v.kind, v.channel]), [
+    ['cg', 'condensed', 'SEC'], ['fg', 'full', 'ESPN College Football'], ['hl', 'highlights', 'SEC'],
+  ]);
+  assert.equal(games[1].longVideos, undefined);
+  // Later the feeds have moved on: the videos stay with the game.
+  const later = attachLongVideos([structuredClone(ironBowl)], games, [[], []], 'football');
+  assert.equal(later[0].longVideos.length, 3);
 });

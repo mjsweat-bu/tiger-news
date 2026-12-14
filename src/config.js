@@ -47,6 +47,17 @@ export const YOUTUBE_CHANNELS = [
   { key: 'pate', name: "Josh Pate's College Football Show", id: 'UCg-q_MDeWQrjizr1VPLEpYg', sport: 'football', auburnOnly: true },
 ];
 
+// Channels that post long game videos (a "condensed game" is the whole game
+// with the dead time cut out, about 20 minutes). ESPN's own game clips top out
+// around a minute, so these are attached to each game when they appear.
+// Their feeds only list the newest 15 uploads, a few hours' worth on a game
+// Saturday, so they're checked on every refresh and what's found is kept.
+//   sport: the sport when the title doesn't say (null = the title must say).
+export const LONG_VIDEO_CHANNELS = [
+  { name: 'SEC', id: 'UC60q_WUDde_NK-ze3frvtiA', sport: null },
+  { name: 'ESPN College Football', id: 'UCzRWWsFjqHk1an4OnVPsl9g', sport: 'football' },
+];
+
 // What makes a national-show video "about Auburn".
 export const AUBURN_VIDEO_RE = /\b(auburn|golesh|war eagle|jordan[- ]hare|iron bowl)\b/i;
 export const MAX_VIDEOS_PER_CHANNEL = 12;
