@@ -3,17 +3,19 @@
 //
 // Screens:
 //   #/football                      last-used section of a sport (Scores by default)
-//   #/football/scores|news|recruiting|videos
+//   #/football/scores|news|recruiting|videos|social
 //   #/game/football/<id>            one game: score, highlight clips, ESPN link
 //   #/schedule/football             whole season
 //   #/story/<id>                    one story (where headline-based recruiting alerts land)
 //   #/recruit/<id>                  one football commitment: size, ranks, school, news
 //   #/settings
 
+import { socialLinks } from './social.js';
+
 const SPORTS = ['football', 'basketball'];
 const LABEL = { football: 'Football', basketball: 'Basketball' };
-const SECTIONS = ['scores', 'news', 'recruiting', 'videos'];
-const SECTION_LABEL = { scores: 'Scores', news: 'News', recruiting: 'Recruiting', videos: 'Videos' };
+const SECTIONS = ['scores', 'news', 'recruiting', 'videos', 'social'];
+const SECTION_LABEL = { scores: 'Scores', news: 'News', recruiting: 'Recruiting', videos: 'Videos', social: 'Social Media' };
 const PREF_KEYS = ['final', 'start', 'recruiting', 'football', 'basketball'];
 const PREF_LABEL = {
   final: 'Final scores',
@@ -507,6 +509,19 @@ function videosSection(sport, s) {
   return highlights + yt || '<p class="empty">No videos right now. Highlights show up here after each game.</p>';
 }
 
+// Links out to Reddit: the app can't show the posts itself (see social.js).
+function socialSection(sport) {
+  const cards = socialLinks(sport)
+    .map((l) => `<a class="card story social" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">
+    <span class="headline">${esc(l.title)} ›</span>
+    <span class="meta">${esc(l.meta)}</span>
+  </a>`)
+    .join('');
+  return `<section aria-label="Social Media Posts"><h2>Social Media Posts</h2>
+    <p class="section-note">What Auburn fans are saying on Reddit. Each button opens Reddit in Safari or the Reddit app.</p>
+    ${cards}</section>`;
+}
+
 function sportView(sport, section) {
   if (!data) return notReady();
   const s = data.sports[sport];
@@ -514,6 +529,7 @@ function sportView(sport, section) {
     section === 'news' ? newsSection(sport, s)
     : section === 'recruiting' ? recruitingSection(sport, s)
     : section === 'videos' ? videosSection(sport, s)
+    : section === 'social' ? socialSection(sport)
     : scoresSection(sport, s);
   return `
     <h1 class="sr-only">Auburn ${LABEL[sport]}: ${SECTION_LABEL[section]}</h1>

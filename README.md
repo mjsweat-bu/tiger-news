@@ -16,6 +16,7 @@ has four buttons:
 | **News** | Top stories from AuburnTigers.com and Google News (AL.com, On3, 247Sports, ESPN, Yahoo, SI, local papers). Duplicate stories are merged. |
 | **Recruiting** | The football signing class (from CollegeFootballData), plus commitment, transfer portal and re-signing news. |
 | **Videos** | Highlight clips from the last three games, plus Auburn's official YouTube channel. |
+| **Social Media** | Social media posts: large buttons that open r/WDE (Auburn's subreddit) in Safari or the Reddit app: newest, most popular today, posts about this sport, and game day threads. |
 
 Highlight clips come from ESPN. They play in the iPhone's own full-screen
 player, with big controls and captions, and need no ESPN login. They usually
@@ -178,7 +179,10 @@ public/          the app: index.html, app.js, app.css, sw.js (service worker)
 
 ## Not included
 
-- **Reddit.** Reddit now blocks anonymous access, and its API needs approval.
+- **Reddit posts inside the app.** Reddit ended RSS feeds in November 2026,
+  stopped taking new API requests on October 31, 2026, and ends the rest of
+  its public API in March 2027. The Social Media section links to r/WDE
+  instead (public/social.js).
 - **X / Instagram.** Their APIs are paid or closed.
 - **Full game replays.** These need an ESPN+ or TV-provider login.
 - **Reader mode and read-aloud for full articles.** These need article text
