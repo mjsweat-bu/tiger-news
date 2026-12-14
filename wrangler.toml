@@ -1,0 +1,19 @@
+# Cloudflare Worker for Tiger News (free plan). Set up with `npm run setup` (see README).
+# It only serves the app and its API; GitHub Actions checks the news.
+name = "tiger-news"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+# The app (public/) is served straight from Cloudflare's edge. Requests that
+# don't match a file (the /api/* routes) go to worker/index.js.
+[assets]
+directory = "./public"
+
+# Where the latest news, alert sign-ups and "already announced" list live.
+# The id is filled in by `npm run setup`.
+[[kv_namespaces]]
+binding = "STORE"
+id = "7d14e632366c450f910e848d9ee24daf"
+
+[observability]
+enabled = true

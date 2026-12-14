@@ -1,0 +1,26 @@
+{
+  "name": "tiger-news",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Large-print Auburn football & basketball news, scores and alerts (personal web app).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/dev.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "vapid": "node scripts/vapid.js",
+    "icons": "bash scripts/make-icons.sh",
+    "cf:deploy": "wrangler deploy",
+    "cf:logs": "wrangler tail",
+    "setup": "node scripts/setup.mjs",
+    "refresh:now": "gh workflow run refresh.yml -f force=true"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

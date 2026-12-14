@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tiger News</title>
+  <meta name="description" content="Auburn football and basketball news and scores in large print.">
+  <meta name="theme-color" content="#0C2340">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tiger News">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/app.css">
+  <script>
+    // Apply saved text size and colors before first paint (no flash of small text).
+    try {
+      var s = JSON.parse(localStorage.getItem('tn.scale'));
+      var t = JSON.parse(localStorage.getItem('tn.theme'));
+      if (s) document.documentElement.style.setProperty('--scale', s);
+      if (t) document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="tabs" aria-label="Sports">
+      <a class="tab" id="tab-football" href="#/football">Football</a>
+      <a class="tab" id="tab-basketball" href="#/basketball">Basketball</a>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1">
+    <p class="loading">Loading the latest Auburn news…</p>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

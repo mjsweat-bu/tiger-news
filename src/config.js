@@ -1,0 +1,101 @@
+// Everything about *where* news comes from lives here, so adding or removing a
+// source never means touching the parsing or app code.
+
+export const TEAM_ID = '2'; // Auburn's id in ESPN's data
+export const TEAM_NAME = 'Auburn';
+
+const googleNews = (query) =>
+  `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+
+export const SPORTS = {
+  football: {
+    label: 'Football',
+    espnPath: 'football/college-football',
+    // 2 = regular season, 3 = bowls / playoff. ESPN only returns one at a time.
+    seasonTypes: [2, 3],
+    officialSport: 'Football', // the <sports> tag in the AuburnTigers.com feed
+    googleQueries: [
+      '"Auburn football" OR "Auburn Tigers football" when:14d',
+      'Auburn football recruiting OR commit OR portal when:14d',
+      // Uncommitted players Auburn is after: offers, visits, top-school lists.
+      'Auburn football recruit (offer OR visit OR finalists OR "top schools" OR "commitment date" OR target) when:14d',
+    ],
+  },
+  basketball: {
+    label: 'Basketball',
+    espnPath: 'basketball/mens-college-basketball',
+    seasonTypes: [2, 3], // 3 = SEC / NCAA tournaments
+    officialSport: "Men's Basketball",
+    googleQueries: [
+      '"Auburn basketball" OR "Auburn Tigers basketball" OR "Auburn men\'s basketball" when:14d',
+    ],
+  },
+};
+
+export const googleNewsUrl = googleNews;
+
+// Official athletics site: one feed for every sport, each item tagged with <sports>.
+export const OFFICIAL_FEED = { name: 'AuburnTigers.com', url: 'https://auburntigers.com/rss' };
+
+// YouTube channels, shown in this order on the Videos tab.
+//   sport:       'auto' = sort each video by its words (videos that fit neither sport are skipped);
+//                otherwise the sport to use when the words don't say.
+//   auburnOnly:  a national show: keep only videos about Auburn (title, or a chapter in the description).
+export const YOUTUBE_CHANNELS = [
+  { key: 'official', name: 'Auburn Tigers (official)', id: 'UC5K76B8Ka8vkwFHTjegVayQ', sport: 'auto' },
+  { key: 'lockedon', name: 'Locked On Auburn', id: 'UCKTcopY1j-6o5XxlcPyl7Fg', sport: 'football' },
+  { key: 'pate', name: "Josh Pate's College Football Show", id: 'UCg-q_MDeWQrjizr1VPLEpYg', sport: 'football', auburnOnly: true },
+];
+
+// What makes a national-show video "about Auburn".
+export const AUBURN_VIDEO_RE = /\b(auburn|golesh|war eagle|jordan[- ]hare|iron bowl)\b/i;
+export const MAX_VIDEOS_PER_CHANNEL = 12;
+
+// Words that decide which tab a mixed-sport item (YouTube) belongs in.
+export const SPORT_KEYWORDS = {
+  football:
+    /\b(football|bowl|touchdowns?|quarterbacks?|qb|kickoff|jordan[- ]hare|spring game|signing day|gridiron|iron bowl|golesh)\b/i,
+  basketball:
+    /\b(basketball|hoops|courtside|neville arena|tip[- ]?off|march madness|final four|sweet 16|elite eight|sec tournament|pearl)\b/i,
+};
+
+// Headlines that are clearly about recruiting / roster moves (shown in the
+// "Recruiting & Roster" section instead of Top Stories).
+export const RECRUITING_RE =
+  /\b(commits?|committed|commitment|decommits?|recruit\w*|auburn offers|receives? (?:an )?offer|(?:official|unofficial) visits?|visits? (?:to )?auburn|signees?|signing day|signs with|re-?signs?|re-?signed|re-?signing|flips?|flipped|portal|transfers?|prospects?|class of 20\d\d|20\d\d class|(?:three|four|five|[345])-star|finalists?|crystal ball|commitment date|decision date|signing class|signing period|signed with|has signed|remaining targets|recruiting targets?)\b/i;
+
+// Recruiting headlines about a player who hasn't picked a school yet (shown
+// under "Prospects Considering Auburn"). A headline that also matches
+// DECIDED_RE (he already committed or signed) stays in the regular list.
+export const TARGET_RE =
+  /\b(offers?|offered|visits?|visiting|visited|top (?:\d+|three|four|five|six|seven|eight|ten)|final (?:\d|three|four|five|six)|finalists?|targets?|crystal ball|predictions?|decision date|commitment date|set to (?:announce|decide|commit)|will (?:announce|decide|commit)|announces? (?:a |his )?commitment date|considering|interest|eyes|eyeing|narrows|cuts? list|includes auburn|trending|uncommitted|undecided)\b/i;
+export const DECIDED_RE =
+  /\b(commits?|committed|decommits?|signs?|signed|signees?|flips?|flipped|picks|chooses|lands?|landed|enroll\w*|re-?signs?)\b/i;
+
+// Headlines that are *news of a commitment* (used for alerts, stricter on purpose).
+export const COMMIT_ALERT_RE =
+  /\b(commits? to auburn|commits? to the tigers|committed to auburn|picks auburn|chooses auburn|flips? to auburn|signs with auburn|lands? (?:a )?commitment|lands? (?:four|five|three|[345])-star)\b/i;
+
+// Things that match "Auburn football/basketball" but aren't Auburn University men's teams.
+export const EXCLUDE_RE =
+  /\b(women'?s basketball|lady tigers|auburn high|auburn riverside|auburn mountainview|auburn hills|auburn (?:wa|washington|maine|me|ny|n\.y\.|ma|mass|indiana|ind|ca|calif)\b)/i;
+
+// A 247Sports player profile page as Google News lists it:
+// "James Pace III, DeMatha Catholic , Edge". Not news, but linked from the
+// player's details page.
+export const PROFILE_SOURCE = '247Sports';
+export const PROFILE_RE = /^([^,]+?), ([^,]+?) , ([A-Za-z][A-Za-z /-]+)$/;
+
+// SEC members, spelled the way CollegeFootballData.com spells them (for "No. X in the SEC").
+export const SEC_TEAMS = [
+  'Alabama', 'Arkansas', 'Auburn', 'Florida', 'Georgia', 'Kentucky', 'LSU', 'Mississippi State',
+  'Missouri', 'Oklahoma', 'Ole Miss', 'South Carolina', 'Tennessee', 'Texas', 'Texas A&M', 'Vanderbilt',
+];
+
+// How often to ask CollegeFootballData.com for the recruiting class (2 calls
+// each time). Every 4 hours is about 370 calls a month; the free plan allows 1,000.
+export const RECRUITING_REFRESH_HOURS = 4;
+
+export const NEWS_MAX_AGE_DAYS = 14;
+export const VIDEO_MAX_AGE_DAYS = 30;
+export const MAX_ITEMS_PER_SECTION = 40;
