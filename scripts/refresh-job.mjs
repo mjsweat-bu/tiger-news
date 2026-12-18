@@ -6,6 +6,7 @@
 //   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, KV_NAMESPACE_ID   required
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY                            for alerts
 //   CFBD_API_KEY                                                   optional
+//   YOUTUBE_API_KEY                                                optional (hashtag videos)
 //   FORCE=true                                                     run even if not due
 import { fileURLToPath } from 'node:url';
 import { cloudflareKvStore, writeOnlyChanges } from '../src/kv-rest.js';
@@ -40,7 +41,7 @@ export async function runJob({ env, now = new Date(), fetchImpl = fetch, log = c
   if (!vapid) log('No VAPID keys set: news is updated but alerts are not sent.');
 
   const store = writeOnlyChanges(kv);
-  const { alerts, nextMinutes, data } = await runRefresh({ store, vapid, cfbdKey: env.CFBD_API_KEY || null, now, fetchImpl, log });
+  const { alerts, nextMinutes, data } = await runRefresh({ store, vapid, cfbdKey: env.CFBD_API_KEY || null, youtubeKey: env.YOUTUBE_API_KEY || null, now, fetchImpl, log });
   log(
     `Done: ${alerts.length} new alert(s), ${data.errors.length} source error(s), next check in ${nextMinutes} min. ` +
       `KV writes: ${store.writes.join(', ') || 'none'}${store.skipped.length ? ` (unchanged: ${store.skipped.join(', ')})` : ''}`,

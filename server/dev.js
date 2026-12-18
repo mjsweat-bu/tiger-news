@@ -6,6 +6,7 @@
 //   .env      PORT=8080, SITE_URL=https://...
 //   api.env   the CollegeFootballData key: CFBD_API_KEY=... (or API_KEY=... with
 //             API_BASE_URL=https://api.collegefootballdata.com)
+//             and the YouTube Data API key: YOUTUBE_API_KEY=... (hashtag videos)
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -23,6 +24,7 @@ const DATA_DIR = path.join(ROOT, '.data');
 const env = { ...loadEnvFiles(ROOT), ...process.env };
 const PORT = Number(env.PORT || 8080);
 const CFBD_API_KEY = cfbdKeyFrom(env);
+const YOUTUBE_API_KEY = env.YOUTUBE_API_KEY || null;
 const SITE_URL = env.SITE_URL || `http://localhost:${PORT}`;
 
 const log = (...args) => console.log(new Date().toLocaleTimeString(), ...args);
@@ -74,7 +76,7 @@ function refreshNow() {
   refreshing = (async () => {
     const started = Date.now();
     try {
-      const { alerts, nextMinutes } = await runRefresh({ store, vapid: await getVapid(), cfbdKey: CFBD_API_KEY, log });
+      const { alerts, nextMinutes } = await runRefresh({ store, vapid: await getVapid(), cfbdKey: CFBD_API_KEY, youtubeKey: YOUTUBE_API_KEY, log });
       log(`Refreshed in ${((Date.now() - started) / 1000).toFixed(1)}s, ${alerts.length} new alert(s); next in ${nextMinutes} min`);
       schedule(nextMinutes);
     } catch (err) {
@@ -156,5 +158,6 @@ server.listen(PORT, '0.0.0.0', () => {
   log(`Tiger News running at http://localhost:${PORT}`);
   if (lan) log(`On a phone on the same Wi-Fi: http://${lan.address}:${PORT} (alerts need the hosted https version)`);
   log(CFBD_API_KEY ? 'CFBD key found: football recruiting class list is on.' : 'No CFBD key: football recruiting class list is off (news still works).');
+  log(YOUTUBE_API_KEY ? 'YouTube key found: #Auburn hashtag videos are on.' : 'No YOUTUBE_API_KEY: #Auburn hashtag videos are off (news still works).');
   refreshNow();
 });

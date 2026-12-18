@@ -1,0 +1,53 @@
+{
+ "kind": "youtube#searchListResponse",
+ "items": [
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "fan1"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "fan2"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "hoops1"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "hair1"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "bama1"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "lo1"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "live1"
+   }
+  },
+  {
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "other1"
+   }
+  }
+ ]
+}

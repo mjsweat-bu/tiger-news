@@ -37,7 +37,8 @@ export const googleNewsUrl = googleNews;
 // Official athletics site: one feed for every sport, each item tagged with <sports>.
 export const OFFICIAL_FEED = { name: 'AuburnTigers.com', url: 'https://auburntigers.com/rss' };
 
-// YouTube channels, shown in this order on the Videos tab.
+// YouTube channels. The official channel is on the Videos tab; the shows
+// (Locked On Auburn, Josh Pate) are on the Social Media tab.
 //   sport:       'auto' = sort each video by its words (videos that fit neither sport are skipped);
 //                otherwise the sport to use when the words don't say.
 //   auburnOnly:  a national show: keep only videos about Auburn (title, or a chapter in the description).
@@ -61,6 +62,25 @@ export const LONG_VIDEO_CHANNELS = [
 // What makes a national-show video "about Auburn".
 export const AUBURN_VIDEO_RE = /\b(auburn|golesh|war eagle|jordan[- ]hare|iron bowl)\b/i;
 export const MAX_VIDEOS_PER_CHANNEL = 12;
+
+// YouTube videos with Auburn hashtags, on the Social Media tab (src/youtube-search.js).
+// Needs YOUTUBE_API_KEY. `|` means OR in a YouTube search.
+export const HASHTAG_SEARCH = {
+  football: '#auburnfootball|#wde|#wareagle|#auburntigers|#auburn',
+  basketball: '#auburnbasketball|#auburnhoops|#wde|#wareagle|#auburntigers|#auburn',
+};
+// Hashtags that say the sport on their own (others, like #wde, need the words to say it).
+export const SPORT_HASHTAGS = {
+  football: /#auburnfootball\b/i,
+  basketball: /#auburn(?:basketball|hoops|mbb)\b/i,
+};
+// A hashtag video must show it's about Auburn in its title: a description
+// stuffed with every SEC school's hashtag isn't enough.
+export const AUBURN_TITLE_RE = /\b(auburn|golesh|war eagle|jordan[- ]hare|iron bowl|neville arena)\b|#(?:auburn\w*|wde|wareagle)\b/i;
+// The free API quota is 10,000 units a day; one check of both sports is 202.
+export const HASHTAG_REFRESH_MINUTES = 60;
+export const HASHTAG_MAX_AGE_DAYS = 14;
+export const MAX_HASHTAG_VIDEOS = 30;
 
 // Words that decide which tab a mixed-sport item (YouTube) belongs in.
 export const SPORT_KEYWORDS = {

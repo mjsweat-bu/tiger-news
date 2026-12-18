@@ -45,11 +45,15 @@ const STATE_NAME = {
 };
 const SCHOOL_TYPE = { HighSchool: 'High school', JUCO: 'Junior college', PrepSchool: 'Prep school' };
 
-// YouTube channels on the Videos tab, in order (keys match src/config.js).
+// YouTube channels (keys match src/config.js): Auburn's own on the Videos tab,
+// the shows on the Social Media tab.
 const VIDEO_CHANNELS = [
   { key: 'official', title: "From Auburn's YouTube", more: 'Show more Auburn videos' },
-  { key: 'lockedon', title: 'Locked On Auburn', more: 'Show more Locked On Auburn' },
-  { key: 'pate', title: 'Josh Pate on Auburn', more: 'Show more from Josh Pate', note: 'Only the shows where Josh Pate talks about Auburn.' },
+];
+const SOCIAL_CHANNELS = [
+  { key: 'lockedon', title: 'Locked On Auburn', more: 'Show more Locked On Auburn', empty: 'No new Locked On Auburn shows right now.' },
+  { key: 'pate', title: 'Josh Pate on Auburn', more: 'Show more from Josh Pate', note: 'Only the shows where Josh Pate talks about Auburn.',
+    empty: "Josh Pate hasn't talked about Auburn in the last month. His Auburn shows appear here when he does." },
 ];
 
 const FIRST_SHOWN = 10;
@@ -316,13 +320,21 @@ function storyCard(s) {
   </a>`;
 }
 
+// "Tiger Talk TV · 12:04 long · 3 hours ago" for a hashtag video (anyone can
+// post one, so the channel name matters); just the time for the shows we follow.
+function videoMeta(v) {
+  if (v.channel !== 'hashtag') return ago(v.published);
+  const len = fmtDuration(v.seconds);
+  return [v.source, len && `${len} long`, ago(v.published)].filter(Boolean).join(' · ');
+}
+
 function videoCard(v) {
   const img = v.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg` : v.image;
   return `<a class="card story video" href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">
     ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}
     <span class="headline">${esc(v.title)}</span>
     ${v.chapter ? `<span class="chapter">Auburn part starts at ${esc(v.chapter.at)}: “${esc(v.chapter.title)}”</span>` : ''}
-    <span class="meta">${esc(ago(v.published))}</span>
+    <span class="meta">${esc(videoMeta(v))}</span>
   </a>`;
 }
 
@@ -504,20 +516,30 @@ function videosSection(sport, s) {
         .join('')}`
     : '';
   const yt = VIDEO_CHANNELS.map((c) =>
-    listSection(`${sport}-videos-${c.key}`, c.title, (s.videos ?? []).filter((v) => (v.channel ?? 'official') === c.key), videoCard, c.more, c.note, 4),
+    listSection(`${sport}-videos-${c.key}`, c.title, channelVideos(s, c.key), videoCard, c.more, c.note, 4),
   ).join('');
   return highlights + yt || '<p class="empty">No videos right now. Highlights show up here after each game.</p>';
 }
 
-// Links out to Reddit: the app can't show the posts itself (see social.js).
-function socialSection(sport) {
+const channelVideos = (s, key) => (s.videos ?? []).filter((v) => (v.channel ?? 'official') === key);
+
+// Auburn shows and #Auburn videos from YouTube, then links out to Reddit
+// (the app can't show Reddit's posts itself: see social.js).
+function socialSection(sport, s) {
+  // The shows keep their heading when empty, so they don't seem to have vanished.
+  const shows = SOCIAL_CHANNELS.map((c) =>
+    listSection(`${sport}-social-${c.key}`, c.title, channelVideos(s, c.key), videoCard, c.more, c.note, 4)
+      || (sport === 'football' ? `<section aria-label="${esc(c.title)}"><h2>${esc(c.title)}</h2><p class="empty">${esc(c.empty)}</p></section>` : ''),
+  ).join('');
+  const tagged = listSection(`${sport}-social-hashtag`, '#Auburn on YouTube', s.hashtagVideos, videoCard, 'Show more #Auburn videos',
+    `Newest videos tagged ${sport === 'basketball' ? '#auburnbasketball' : '#auburnfootball'}, #WDE or #WarEagle, posted by anyone on YouTube.`, 4);
   const cards = socialLinks(sport)
     .map((l) => `<a class="card story social" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">
     <span class="headline">${esc(l.title)} ›</span>
     <span class="meta">${esc(l.meta)}</span>
   </a>`)
     .join('');
-  return `<section aria-label="Social Media Posts"><h2>Social Media Posts</h2>
+  return `${shows}${tagged}<section aria-label="Social Media Posts"><h2>Fans on Reddit</h2>
     <p class="section-note">What Auburn fans are saying on Reddit. Each button opens Reddit in Safari or the Reddit app.</p>
     ${cards}</section>`;
 }
@@ -529,7 +551,7 @@ function sportView(sport, section) {
     section === 'news' ? newsSection(sport, s)
     : section === 'recruiting' ? recruitingSection(sport, s)
     : section === 'videos' ? videosSection(sport, s)
-    : section === 'social' ? socialSection(sport)
+    : section === 'social' ? socialSection(sport, s)
     : scoresSection(sport, s);
   return `
     <h1 class="sr-only">Auburn ${LABEL[sport]}: ${SECTION_LABEL[section]}</h1>
@@ -728,7 +750,7 @@ function settingsView() {
     <h2>Alerts</h2>
     <div id="alerts-panel">${alertsPanel()}</div>
     <h2>About</h2>
-    <p>News from AuburnTigers.com and Google News, scores and highlights from ESPN, and videos from Auburn's YouTube channel, Locked On Auburn and Josh Pate's College Football Show. Tiger News is a personal app and is not made by Auburn University.</p>
+    <p>News from AuburnTigers.com and Google News, scores and highlights from ESPN, videos from Auburn's YouTube channel, Locked On Auburn and Josh Pate's College Football Show, and YouTube videos tagged #auburnfootball, #WDE and similar. Tiger News is a personal app and is not made by Auburn University.</p>
     ${backButton()}`;
 }
 

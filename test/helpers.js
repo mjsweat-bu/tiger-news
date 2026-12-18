@@ -30,6 +30,8 @@ export function fakeFetch(overrides = {}) {
     if (u.includes('youtube.com/feeds') && u.includes('UCKTcopY1j-6o5XxlcPyl7Fg')) return response(fixture('youtube-lockedon.xml'));
     if (u.includes('youtube.com/feeds') && u.includes('UCg-q_MDeWQrjizr1VPLEpYg')) return response(fixture('youtube-pate.xml'));
     if (u.includes('youtube.com/feeds')) return response(fixture('youtube.xml'));
+    if (u.includes('googleapis.com/youtube/v3/search')) return response(fixture('yt-search.json'));
+    if (u.includes('googleapis.com/youtube/v3/videos')) return response(fixture('yt-videos.json'));
     if (u.includes('api.collegefootballdata.com/recruiting/teams')) return response('[]'); // 2027 not ranked yet
     if (u.includes('api.collegefootballdata.com/recruiting/players')) return response(JSON.stringify(cfbdRows));
     return response('not found', 404);
