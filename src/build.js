@@ -3,7 +3,9 @@
 import {
   SPORTS, OFFICIAL_FEED, YOUTUBE_CHANNELS, SPORT_KEYWORDS, RECRUITING_RE, EXCLUDE_RE, TARGET_RE, DECIDED_RE,
   RECRUITING_REFRESH_HOURS, PROFILE_SOURCE, PROFILE_RE, AUBURN_VIDEO_RE, MAX_VIDEOS_PER_CHANNEL, LONG_VIDEO_CHANNELS, NEWS_MAX_AGE_DAYS, VIDEO_MAX_AGE_DAYS, MAX_ITEMS_PER_SECTION, googleNewsUrl,
+  HASHTAG_SEARCH, SPORT_HASHTAGS, AUBURN_TITLE_RE, HASHTAG_REFRESH_MINUTES, HASHTAG_MAX_AGE_DAYS, MAX_HASHTAG_VIDEOS,
 } from './config.js';
+import { searchVideos } from './youtube-search.js';
 import { parseFeed } from './rss.js';
 import { fetchGames, summarizeGames, fetchHighlights } from './espn.js';
 import { fetchRecruits, currentClassYear } from './cfbd.js';
@@ -53,6 +55,55 @@ export function toVideo(item, channel, sport) {
   }
   const story = toStory({ ...item, url }, channel.name);
   return { ...story, title: cleanVideoTitle(story.title), videoId: item.videoId, channel: channel.key, chapter };
+}
+
+// ---- hashtag videos (Social Media tab) ----
+
+// The channels Tiger News already follows are left out of the hashtag feed:
+// their videos are shown in their own sections.
+const FOLLOWED_CHANNEL_IDS = new Set(YOUTUBE_CHANNELS.map((c) => c.id));
+
+// One YouTube search result -> a video for `sport`'s hashtag feed, or null.
+export function hashtagVideo(item, sport) {
+  if (!item.videoId || FOLLOWED_CHANNEL_IDS.has(item.channelId)) return null;
+  if (item.live && item.live !== 'none') return null; // not started yet / still live
+  const title = item.title ?? '';
+  const rest = `${item.description ?? ''} ${(item.tags ?? []).map((t) => `#${t.replace(/\s+/g, '')}`).join(' ')}`;
+  if (!AUBURN_TITLE_RE.test(title) || EXCLUDE_RE.test(`${title} ${item.description ?? ''}`)) return null;
+  const tagSport = (text) => {
+    const f = SPORT_HASHTAGS.football.test(text);
+    const b = SPORT_HASHTAGS.basketball.test(text);
+    return f === b ? null : f ? 'football' : 'basketball';
+  };
+  const itemSport = classifySport(title) ?? tagSport(title) ?? tagSport(rest) ?? classifySport(rest);
+  if (itemSport !== sport) return null;
+  return {
+    id: hashId(item.url),
+    title: cleanVideoTitle(title),
+    source: item.channelTitle,
+    url: item.url,
+    published: item.published,
+    videoId: item.videoId,
+    seconds: item.seconds ?? null,
+    channel: 'hashtag',
+    chapter: null,
+  };
+}
+
+// The search costs 100 of the 10,000 free daily units, so it only runs about
+// once an hour (also after a failed try, so a used-up quota isn't hammered).
+export function hashtagDue(checkedAt, now = new Date()) {
+  return !checkedAt || now - new Date(checkedAt) >= HASHTAG_REFRESH_MINUTES * 60e3;
+}
+
+// Newest first, no repeats, nothing too old, at most `max`.
+function mergeVideos(found, earlier, now, days, max) {
+  const seen = new Set();
+  return [...found, ...earlier]
+    .filter((v) => !seen.has(v.videoId ?? v.url) && seen.add(v.videoId ?? v.url))
+    .filter(fresh(now, days))
+    .sort((a, b) => new Date(b.published) - new Date(a.published))
+    .slice(0, max);
 }
 
 // ---- long game videos (condensed games, full game highlights) ----
@@ -215,7 +266,7 @@ export async function attachHighlights(cfg, games, previousGames, { now, opts, s
   return games;
 }
 
-export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey = null, prev = null, log = () => {} } = {}) {
+export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey = null, youtubeKey = null, prev = null, log = () => {} } = {}) {
   const opts = { fetchImpl };
   const errors = [];
   const settle = async (label, p) => {
@@ -231,7 +282,8 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
   const sportKeys = Object.keys(SPORTS);
   const prevClass = prev?.sports?.football?.recruitClass ?? null;
   const askCfbd = cfbdKey && recruitingDue(prevClass, now);
-  const [official, videosRaw, longFeeds, recruits, ...perSport] = await Promise.all([
+  const askYoutube = youtubeKey && hashtagDue(prev?.hashtagCheckedAt, now);
+  const [official, videosRaw, longFeeds, recruits, hashtagRaw, ...perSport] = await Promise.all([
     settle('AuburnTigers.com', loadFeed(OFFICIAL_FEED.url, opts)),
     Promise.all(
       YOUTUBE_CHANNELS.map((c) =>
@@ -244,6 +296,10 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       ),
     ),
     askCfbd ? settle('CFBD recruiting', fetchRecruits({ apiKey: cfbdKey, now, ...opts })) : null,
+    askYoutube
+      ? Promise.all(sportKeys.map((sport) =>
+          settle(`YouTube hashtags ${sport}`, searchVideos({ apiKey: youtubeKey, query: HASHTAG_SEARCH[sport], now, days: HASHTAG_MAX_AGE_DAYS, ...opts }))))
+      : null,
     ...sportKeys.map((sport) =>
       Promise.all([
         settle(`ESPN ${sport}`, fetchGames(sport, SPORTS[sport], opts)),
@@ -255,6 +311,8 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
   ]);
 
   const out = { updatedAt: now.toISOString(), sports: {}, errors };
+  const hashtagCheckedAt = askYoutube ? now.toISOString() : prev?.hashtagCheckedAt;
+  if (hashtagCheckedAt) out.hashtagCheckedAt = hashtagCheckedAt;
 
   // Highlights need the fresh schedule, so they're a second, small round of requests.
   await Promise.all(
@@ -301,13 +359,16 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
     const videos = YOUTUBE_CHANNELS.flatMap((channel, c) => {
       const earlier = (before.videos ?? []).filter((v) => (v.channel ?? 'official') === channel.key);
       const found = (videosRaw[c] ?? []).map((it) => toVideo(it, channel, sport)).filter(Boolean);
-      const seen = new Set();
-      return [...found, ...earlier]
-        .filter((v) => !seen.has(v.videoId ?? v.url) && seen.add(v.videoId ?? v.url))
-        .filter(fresh(now, VIDEO_MAX_AGE_DAYS))
-        .sort((a, b) => new Date(b.published) - new Date(a.published))
-        .slice(0, MAX_VIDEOS_PER_CHANNEL);
+      return mergeVideos(found, earlier, now, VIDEO_MAX_AGE_DAYS, MAX_VIDEOS_PER_CHANNEL);
     });
+
+    // --- hashtag videos ---
+    // Searched about once an hour; in between (or if a search fails) the
+    // earlier results stay. Without a YouTube key the list stays empty.
+    const hashtagFound = (hashtagRaw?.[i] ?? []).map((it) => hashtagVideo(it, sport)).filter(Boolean);
+    const hashtagVideos = youtubeKey
+      ? mergeVideos(hashtagFound, before.hashtagVideos ?? [], now, HASHTAG_MAX_AGE_DAYS, MAX_HASHTAG_VIDEOS)
+      : [];
 
     // --- games ---
     const g = games ?? { record: before.record, standing: before.standing, season: before.season, games: before.games ?? [] };
@@ -324,6 +385,7 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       targets,
       profiles,
       videos,
+      hashtagVideos,
       recruitClass: sport === 'football' ? (recruits ?? before.recruitClass ?? null) : null,
     };
   });

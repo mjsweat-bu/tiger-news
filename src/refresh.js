@@ -30,9 +30,9 @@ export async function pushToAll(store, alerts, vapid, { fetchImpl = fetch, log =
   return { sent, removed: goneEndpoints.size };
 }
 
-export async function refresh({ store, vapid, cfbdKey = null, now = new Date(), fetchImpl = fetch, log = () => {} }) {
+export async function refresh({ store, vapid, cfbdKey = null, youtubeKey = null, now = new Date(), fetchImpl = fetch, log = () => {} }) {
   const prev = await store.get('data');
-  const data = await buildData({ now, fetchImpl, cfbdKey, prev, log });
+  const data = await buildData({ now, fetchImpl, cfbdKey, youtubeKey, prev, log });
   const sent = await store.get('sent');
   const alerts = computeAlerts(data, sent, now);
 

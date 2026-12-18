@@ -167,6 +167,9 @@ const secrets = {
 const cfbd = cfbdKeyFrom({ ...files, ...process.env });
 if (cfbd) secrets.CFBD_API_KEY = cfbd;
 else console.log('No CFBD key in api.env: the football signing class list stays off.');
+const youtube = process.env.YOUTUBE_API_KEY || files.YOUTUBE_API_KEY;
+if (youtube) secrets.YOUTUBE_API_KEY = youtube;
+else console.log('No YOUTUBE_API_KEY in api.env: the #Auburn videos on the Social Media tab stay off.');
 for (const [name, value] of Object.entries(secrets)) {
   run('gh', ['secret', 'set', name], { input: value, allowFail: false });
 }
