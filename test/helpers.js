@@ -101,10 +101,10 @@ export const footballRows = {
   2028: [hoopsRow('65', 'Sam Sollie', 79, [school(2, 1)]), ...Array.from({ length: 30 }, (_, i) => hoopsRow(`7${i}`, `Prospect N${i}`, 70 + (i % 9), [school(2)]))],
 };
 const footballRoster = { athletes: [{ position: 'offense', items: [{ displayName: 'Bama Second' }] }, { position: 'defense', items: [] }] };
-const signeeUrl = (slug) => `https://auburntigers.com/sports/football/roster/season/2026-27/player/${slug}`;
-const footballStory = `<a href="${signeeUrl('chance-gilbert')}" target="_blank">Chance Gilbert</a><a class="x" href="${signeeUrl('james-pace')}">James Pace</a>`;
+export const signeeUrl = (slug) => `https://auburntigers.com/sports/football/roster/season/2026-27/player/${slug}`;
+export const footballStory = `<a href="${signeeUrl('chance-gilbert')}" target="_blank">Chance Gilbert</a><a class="x" href="${signeeUrl('james-pace')}">James Pace</a><a href="${signeeUrl('tj-hall')}">TJ Hall</a>`;
 const signeePage = (slug) =>
-  `<title>${slug} - Signing Class ${slug === 'james-pace' ? 2026 : 2027} - Auburn Tigers</title><meta property="og:image" content="https://auburntigers.com/imgproxy/${slug}.jpg">`;
+  `<title>${slug} - Signing Class ${slug === 'james-pace' ? 2026 : 2027} - Auburn Tigers</title><meta property="og:image" content="https://auburntigers.com/imgproxy/${slug}.jpg">${[['Position', 'LB'], ['Weight', '215 lbs'], ['Height', '6-0'], ['Hometown', 'Prattville, AL']].map(([k, v]) => `<small class="profile-fields-item__label">${k}</small><span class="profile-fields-item__value">${v}</span>`).join('')}<p>Prepped at Prattville High School for coach Bobby Carr</p>`;
 const hoopsTeams = { sports: [{ leagues: [{ teams: [['2', 'Auburn'], ['150', 'Duke'], ['333', 'Alabama']].map(([id, location]) => ({ team: { id, location } })) }] }] };
 const hoopsRoster = { athletes: [
   { displayName: 'Narcisse Ngoy', headshot: { href: 'https://a.espncdn.com/i/headshots/mens-college-basketball/players/full/5345015.png' } },

@@ -424,12 +424,17 @@ function recruitClass(rc, sport) {
     .slice(0, n)
     .map((p) => recruitRow(p, sport))
     .join('');
-  const more = rc.players.length > n ? `<button class="btn secondary" data-act="more" data-key="${key}">Show the whole class</button>` : '';
+  const more = rc.players.length > n ? `<button class="btn secondary" data-act="more" data-key="${key}" data-first="${rc.players.length}">Show the whole class</button>` : '';
   return `<div class="card"><strong>${esc(rc.year)} class: ${count(rc.players.length, 'commitment')}</strong>
     <p class="meta tap-hint">Tap a name for his details.</p><ul class="recruit-list">${rows}</ul>${more}</div>`;
 }
 
 const numbered = (n) => `No. ${n}`;
+
+// ESPN grades fewer players than the ranking services do, so a rank worked out
+// from its grades can be 10 places off: "About No. 41".
+const roughRank = (rc) => rc.rank.estimated && rc.source === 'ESPN';
+const classRankText = (rc, n) => `${roughRank(rc) ? 'About ' : ''}${numbered(n)}`;
 
 // The big "where does our class rank" marker at the top of Recruiting.
 function classRankBadge(rc) {
@@ -440,15 +445,15 @@ function classRankBadge(rc) {
     : 'Estimated from player ratings until the official team ranking is posted';
   return `<div class="rank-badge" role="group" aria-label="${esc(rc.year)} recruiting class rank">
     <span class="rank-label">${esc(rc.year)} Recruiting Class</span>
-    <span class="rank-big">${numbered(r.national)}<span class="rank-in"> in the nation</span></span>
-    ${r.sec ? `<span class="rank-sec">${numbered(r.sec)} in the SEC</span>` : ''}
+    <span class="rank-big">${classRankText(rc, r.national)}<span class="rank-in${roughRank(rc) ? ' own-line' : ''}"> in the nation</span></span>
+    ${r.sec ? `<span class="rank-sec">${classRankText(rc, r.sec)} in the SEC</span>` : ''}
     <span class="meta">${count(rc.players.length, 'commitment')}${r.estimated ? ` · ${estimate}` : ''}</span>
   </div>`;
 }
 
 const classRankLine = (rc, sport) =>
   rc?.rank?.national
-    ? `<a class="rank-line" href="#/${sport}/recruiting">${esc(rc.year)} recruiting class: <strong>${numbered(rc.rank.national)}</strong> in the nation ›</a>`
+    ? `<a class="rank-line" href="#/${sport}/recruiting">${esc(rc.year)} recruiting class: <strong>${classRankText(rc, rc.rank.national)}</strong> in the nation ›</a>`
     : '';
 
 function sectionNav(sport, current, { heading = '' } = {}) {

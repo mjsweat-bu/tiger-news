@@ -6,6 +6,9 @@
 //   3. nothing: the app shows his initials.
 // The AuburnTigers.com sitemap only goes back about 3 months, so a photo is
 // kept (from the previous data) once it has been found.
+//
+// Football's official pages also fill gaps in the class itself: a signee the
+// recruiting sites don't list (a walk-on, say) is added from his page.
 import { TEAM_ID, SPORTS, OFFICIAL_SITEMAP } from './config.js';
 import { fetchJson, fetchText, decodeEntities, nameKey, mentionsName } from './util.js';
 
@@ -24,6 +27,13 @@ export function matchPlayer(player, list, letters = 3) {
   const close = same.filter((r) => nameKey(r.name).first.slice(0, letters) === first.slice(0, letters));
   return close.length === 1 ? close[0] : null;
 }
+
+// Is this player already in the list? Looser than matchPlayer on purpose: the
+// same last name and first initial is enough to not add somebody twice.
+export const isListed = (player, list) => {
+  const { first, last } = nameKey(player.name);
+  return list.some((r) => nameKey(r.name).last === last && nameKey(r.name).first[0] === first[0]);
+};
 
 // The full-size headshots are about 230 KB; ESPN's image resizer makes them small.
 const smallHeadshot = (href) => {
@@ -57,12 +67,30 @@ export function parseSigneeLinks(html) {
   return [...links].map(([, url, name]) => ({ url, name: decodeEntities(name).trim() })).filter((l) => !seen.has(l.url) && seen.add(l.url));
 }
 
-// A signee's page -> { year, photo }. Its title says "Name - Signing Class 2027 - ...".
+// A signee's page -> { year, photo, facts }. Its title says "Name - Signing Class 2027 - ...".
 export function parseSigneePage(html) {
   const photo = decodeEntities(/<meta[^>]*property="og:image"[^>]*content="([^"]*)"/.exec(html)?.[1] ?? '');
   const year = Number(/<title>[^<]*Signing Class (\d{4})/.exec(html)?.[1]) || null;
-  return { year, photo: photo.startsWith(OFFICIAL) ? photo : null };
+  const field = (label) =>
+    decodeEntities(new RegExp(`__label">${label}</small><span class="[^"]*__value">([^<]*)<`).exec(html)?.[1] ?? '').trim() || null;
+  const [, feet, inches] = /^(\d)-(\d+)/.exec(field('Height') ?? '') ?? [];
+  const hometown = field('Hometown');
+  return {
+    year,
+    photo: photo.startsWith(OFFICIAL) ? photo : null,
+    facts: {
+      position: field('Position'),
+      heightIn: feet ? feet * 12 + Number(inches) : null,
+      weightLb: parseInt(field('Weight'), 10) || null,
+      hometown,
+      state: /, ([A-Z]{2})$/.exec(hometown ?? '')?.[1] ?? null,
+      school: decodeEntities(/Prepped at ([A-Z][^<&,.;]*?(?:High School|High|Academy|Prep|School))\b/.exec(html)?.[1] ?? '') || null,
+    },
+  };
 }
+
+// Signees added from Auburn's site have ids like "a-tj-hall".
+export const isOfficialOnly = (p) => p.id.startsWith('a-');
 
 // Works out each player's photo and where he stands now, from what's already
 // at hand. `currentYear`: older classes than this should be on the team.
@@ -95,21 +123,35 @@ export function addPhotos(classes, { roster = [], stories = [], previous = [], c
   return classes;
 }
 
-// Football signees without a photo yet: look them up on their official pages.
+// Football signees' official pages: photos for those without one yet, and
+// anyone who signed but is missing from the class.
 async function addSigneePages(classes, stories, currentYear, opts) {
   const quiet = (p) => p.catch(() => null); // a miss is tried again at the next check
   const wanted = classes.filter((c) => c.year >= currentYear).flatMap((c) => c.players.filter((p) => !p.photo).map((p) => ({ p, year: c.year })));
-  if (!wanted.length || !stories.length) return;
+  const upcoming = classes.filter((c) => c.year >= currentYear);
+  if (!upcoming.length || !stories.length) return;
   const pages = await Promise.all(stories.slice(0, 3).map((s) => quiet(fetchText(s.url, opts))));
   const links = pages.flatMap(parseSigneeLinks);
-  const jobs = wanted.map((w) => ({ ...w, link: matchPlayer(w.p, links, 1) })).filter((w) => w.link);
+  const missing = links.filter((link) => !upcoming.some((c) => isListed(link, c.players)));
+  const jobs = [
+    ...wanted.map((w) => ({ ...w, link: matchPlayer(w.p, links, 1) })).filter((w) => w.link),
+    ...missing.map((link) => ({ link })),
+  ];
   for (let i = 0; i < jobs.length; i += PAGES_AT_ONCE) {
     await Promise.all(jobs.slice(i, i + PAGES_AT_ONCE).map(async ({ p, year, link }) => {
       const page = parseSigneePage((await quiet(fetchText(link.url, opts))) ?? '');
-      if (page.year !== year) return;
-      p.photo = page.photo;
-      p.status = 'signed';
-      p.story = { title: `${link.name} on AuburnTigers.com`, url: link.url };
+      const found = { photo: page.photo, status: 'signed', story: { title: `${link.name} on AuburnTigers.com`, url: link.url } };
+      if (p) {
+        if (page.year === year) Object.assign(p, found);
+        return;
+      }
+      const c = upcoming.find((x) => x.year === page.year);
+      if (!c || isListed(link, c.players)) return;
+      // Not graded by anyone, so no stars or ranks: he goes at the end of the class.
+      c.players.push({ id: `a-${link.url.split('/').pop()}`, name: link.name, stars: null, rank: null, positionRank: null, stateRank: null, rating: null, ...page.facts, ...found });
+      const undecided = c.prospects.filter((q) => !isListed(link, [q]));
+      c.prospectCount -= c.prospects.length - undecided.length;
+      c.prospects = undecided;
     }));
   }
 }

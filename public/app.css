@@ -441,6 +441,7 @@ a.card:active { border-color: var(--orange); }
 .rank-badge .rank-label { font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.9em; }
 .rank-badge .rank-big { font-size: 2.1em; font-weight: 900; color: var(--orange); line-height: 1.15; }
 .rank-badge .rank-in { font-size: 0.5em; font-weight: 800; color: #ffffff; }
+.rank-badge .rank-in.own-line { display: block; } /* "About No. 41" fills the line */
 .rank-badge .rank-sec { font-size: 1.2em; font-weight: 800; }
 .rank-badge .meta { color: #dfe5ee; }
 

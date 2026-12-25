@@ -2,6 +2,7 @@
 // what has already been announced. Every alert carries a deep link (`url`)
 // so tapping the notification opens the matching screen in the app.
 import { COMMIT_ALERT_RE } from './config.js';
+import { isListed } from './recruit-photos.js';
 import { titleSimilarity, mentionsName, DAY_MS } from './util.js';
 
 export const DEFAULT_PREFS = {
@@ -100,7 +101,10 @@ export function computeAlerts(data, sent, now = new Date()) {
     const known = sent?.recruits;
     if (rc?.players?.length && known && known.year === rc.year) {
       const ids = new Set(known.ids);
-      for (const p of rc.players) if (!ids.has(p.id)) out.push(newCommitAlert(p, rc.year, sport));
+      // Signees first listed from Auburn's own site ("a-tj-hall") are old news
+      // when the recruiting site adds them.
+      const official = (sent.classIds?.[`${sport}:${rc.year}`] ?? []).filter((id) => id.startsWith('a-')).map((id) => ({ name: id.slice(2).replace(/-/g, ' ') }));
+      for (const p of rc.players) if (!ids.has(p.id) && !isListed(p, official)) out.push(newCommitAlert(p, rc.year, sport));
     }
 
     // The same for basketball's current class and both sports' later ones.

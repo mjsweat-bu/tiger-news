@@ -11,7 +11,7 @@
 // undecided players. ESPN also stands in when there is no CFBD key.
 import { TEAM_ID, TEAM_NAME, SPORTS } from './config.js';
 import { classRank, fetchRecruits, currentClassYear } from './cfbd.js';
-import { findPhotos } from './recruit-photos.js';
+import { findPhotos, isListed, isOfficialOnly } from './recruit-photos.js';
 import { fetchJson, nameKey, DAY_MS } from './util.js';
 
 const CORE = {
@@ -153,6 +153,8 @@ export async function fetchClasses(sport, { now = new Date(), prev = null, curre
       const undecided = (listed.prospects ?? []).filter((p) => !cfbd.players.some((q) => samePlayer(p, q)));
       c = { source: 'CollegeFootballData.com', ...structuredClone(cfbd), prospects: undecided, prospectCount: undecided.length ? listed.prospectCount : 0 };
     }
+    // Signees only Auburn's own site listed stay until the recruiting site has them too.
+    if (c && football) c.players.push(...structuredClone((old(year)?.players ?? []).filter((p) => isOfficialOnly(p) && !isListed(p, c.players))));
     c ??= structuredClone(old(year)); // that year didn't load, or ESPN hasn't started it
     if (c && year < thisYear) Object.assign(c, { prospects: [], prospectCount: 0 }); // already in college somewhere
     return c;

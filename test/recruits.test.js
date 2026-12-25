@@ -5,7 +5,7 @@ import { matchPlayer, parseRoster, parseSigningStories, parseSigneeLinks, addPho
 import { buildData, isHoopsRecruiting } from '../src/build.js';
 import { computeAlerts, recordSent } from '../src/alerts.js';
 import { mentionsName, nameKey } from '../src/util.js';
-import { fakeFetch, hoopsRows, footballRows, officialSitemap } from './helpers.js';
+import { fakeFetch, hoopsRows, footballRows, cfbdRows, officialSitemap, footballStory, signeeUrl } from './helpers.js';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
 const TEAMS = new Map([['2', 'Auburn'], ['150', 'Duke'], ['333', 'Alabama']]);
@@ -141,6 +141,31 @@ test('football photos come from each signee’s official page, for the right cla
   assert.equal(pace.photo, null); // his page says another class: somebody else
   assert.ok(byYear(d.sports.football.recruitClasses, 2026).players.every((q) => q.status === 'left')); // not on the roster
   assert.deepEqual(parseSigneeLinks('<a href="https://elsewhere.example/sports/football/roster/season/1/player/x">X Y</a>'), []);
+});
+
+test('football signees the recruiting site is missing come from Auburn’s own list, once', async () => {
+  const story = `${footballStory}<a href="${signeeUrl('caden-waye')}">Caden Waye</a>`;
+  const d = await buildData({ now: NOW, cfbdKey: 'k', fetchImpl: fakeFetch({ '/football-class': story }) });
+  const c = byYear(d.sports.football.recruitClasses, 2027);
+  assert.deepEqual(c.players.map((q) => q.name), ['James Pace III', 'Chance Gilbert', 'TJ Hall', 'Caden Waye']); // Pace's page is another class: not added again
+  assert.ok(!c.prospects.some((q) => q.name === 'Caden Waye')); // he signed, so he's no longer undecided
+  const { photo, story: page, ...hall } = c.players[2];
+  assert.deepEqual(hall, { id: 'a-tj-hall', name: 'TJ Hall', stars: null, rank: null, positionRank: null, stateRank: null, rating: null,
+    position: 'LB', heightIn: 72, weightLb: 215, hometown: 'Prattville, AL', state: 'AL', school: 'Prattville High School', status: 'signed' });
+  assert.match(photo, /tj-hall\.jpg$/);
+  assert.match(page.url, /player\/tj-hall$/);
+  const sent = recordSent(null, [], NOW, d);
+
+  // The story drops out of the sitemap: he stays, with his photo.
+  const later = new Date(+NOW + 5 * 3600e3);
+  const kept = await buildData({ now: later, cfbdKey: 'k', prev: d, fetchImpl: fakeFetch({ 'auburntigers.com/sitemap.xml': '<urlset></urlset>' }) });
+  assert.deepEqual(byYear(kept.sports.football.recruitClasses, 2027).players[2], c.players[2]);
+
+  // The recruiting site catches up: its entry replaces ours, without an alert.
+  const rows = [...cfbdRows, { ...cfbdRows[1], id: '99', name: 'Tavaris Hall', stars: 3, rating: 0.85 }];
+  const caught = await buildData({ now: later, cfbdKey: 'k', prev: d, fetchImpl: fakeFetch({ 'recruiting/players?year=2027': JSON.stringify(rows) }) });
+  assert.deepEqual(byYear(caught.sports.football.recruitClasses, 2027).players.filter((q) => q.name.endsWith('Hall')).map((q) => q.id), ['99']);
+  assert.equal(computeAlerts(caught, sent, later).filter((a) => a.url.includes('/recruit/')).length, 0);
 });
 
 test('without a CFBD key football falls back to ESPN', async () => {
