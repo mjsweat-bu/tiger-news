@@ -25,8 +25,13 @@ export function fakeFetch(overrides = {}) {
     if (u.includes('college-football') && u.includes('seasontype=3')) return response(fixture('espn-football-post.json'));
     if (u.includes('/summary?event=')) return response(fixture('espn-summary.json'));
     if (u.includes('/recruiting/') && u.includes('/athletes')) {
-      return response(JSON.stringify({ items: hoopsRows[/recruiting\/(\d+)\//.exec(u)[1]] ?? [] }));
+      const rows = u.includes('/football/') ? footballRows : hoopsRows;
+      return response(JSON.stringify({ pageCount: 1, items: rows[/recruiting\/(\d+)\//.exec(u)[1]] ?? [] }));
     }
+    if (u.includes('college-football/teams?')) return response(JSON.stringify(hoopsTeams));
+    if (u.includes('college-football/teams/2/roster')) return response(JSON.stringify(footballRoster));
+    if (u.endsWith('/football-class')) return response(footballStory);
+    if (u.includes('/sports/football/roster/season/')) return response(signeePage(u.split('/').pop()));
     if (u.includes('mens-college-basketball/teams?')) return response(JSON.stringify(hoopsTeams));
     if (u.includes('mens-college-basketball/teams/2/roster')) return response(JSON.stringify(hoopsRoster));
     if (u.includes('auburntigers.com/sitemap.xml')) return response(officialSitemap);
@@ -86,6 +91,20 @@ export const hoopsRows = {
   ],
   2028: [hoopsRow('91', 'Evan Willis', 93, [school(2), school(150)])],
 };
+// Football: CFBD has the current class (cfbdRows below), ESPN the later ones and the undecided players.
+export const footballRows = {
+  2027: [
+    hoopsRow('61', 'Chance Gilbert', 86, [school(2)]), // ESPN hasn't noticed he committed
+    hoopsRow('62', 'Caden Waye', 80, [school(2), school(333)]),
+    hoopsRow('63', 'Not Scouted', 44, [school(2)]),
+  ],
+  2028: [hoopsRow('65', 'Sam Sollie', 79, [school(2, 1)]), ...Array.from({ length: 30 }, (_, i) => hoopsRow(`7${i}`, `Prospect N${i}`, 70 + (i % 9), [school(2)]))],
+};
+const footballRoster = { athletes: [{ position: 'offense', items: [{ displayName: 'Bama Second' }] }, { position: 'defense', items: [] }] };
+const signeeUrl = (slug) => `https://auburntigers.com/sports/football/roster/season/2026-27/player/${slug}`;
+const footballStory = `<a href="${signeeUrl('chance-gilbert')}" target="_blank">Chance Gilbert</a><a class="x" href="${signeeUrl('james-pace')}">James Pace</a>`;
+const signeePage = (slug) =>
+  `<title>${slug} - Signing Class ${slug === 'james-pace' ? 2026 : 2027} - Auburn Tigers</title><meta property="og:image" content="https://auburntigers.com/imgproxy/${slug}.jpg">`;
 const hoopsTeams = { sports: [{ leagues: [{ teams: [['2', 'Auburn'], ['150', 'Duke'], ['333', 'Alabama']].map(([id, location]) => ({ team: { id, location } })) }] }] };
 const hoopsRoster = { athletes: [
   { displayName: 'Narcisse Ngoy', headshot: { href: 'https://a.espncdn.com/i/headshots/mens-college-basketball/players/full/5345015.png' } },
@@ -97,6 +116,7 @@ export const officialSitemap = `<urlset>${[
   sitemapStory('gardner', 'Jason “Dink” Gardner Jr. signs with Auburn men’s basketball', 'gardner'),
   sitemapStory('cochran', 'Men’s basketball signs 6-foot-9 forward Davis Cochran', 'cochran'),
   sitemapStory('dennis', 'Auburn women’s basketball signs four-star guard Cece Dennis', 'dennis'),
+  sitemapStory('football-class', 'Auburn Football secures elite second class', 'group'),
   sitemapStory('recap', 'Men’s basketball beats Lehigh', 'recap'),
 ].join('')}</urlset>`;
 

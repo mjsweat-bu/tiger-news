@@ -103,13 +103,15 @@ export function computeAlerts(data, sent, now = new Date()) {
       for (const p of rc.players) if (!ids.has(p.id)) out.push(newCommitAlert(p, rc.year, sport));
     }
 
-    // Basketball: the same, for the current class and the ones after it. The
-    // list has no transfers, so headlines still count for players not on it.
-    const hoops = s.recruitClasses;
-    const listed = (hoops?.classes ?? []).flatMap((c) => c.players);
-    for (const c of hoops?.classes ?? []) {
+    // The same for basketball's current class and both sports' later ones.
+    // Basketball's list has no transfers, so its headlines still count for
+    // players who aren't on it.
+    const all = s.recruitClasses;
+    const listed = (all?.classes ?? []).flatMap((c) => c.players);
+    for (const c of all?.classes ?? []) {
+      if (sport === 'football' && c.year === all.year) continue; // done above
       const seen = sent?.classIds?.[`${sport}:${c.year}`];
-      if (!seen || c.year < hoops.year) continue;
+      if (!seen || c.year < all.year) continue;
       for (const p of c.players) {
         // Already announced from a headline, before ESPN's list had him?
         if (seen.includes(p.id) || sentTitles.some((title) => mentionsName(title, p.name))) continue;
@@ -157,7 +159,7 @@ export function recordSent(sent, alerts, now = new Date(), data = null) {
     const prior = recruits && recruits.year === rc.year ? recruits.ids : [];
     recruits = { year: rc.year, ids: [...new Set([...prior, ...rc.players.map((p) => p.id)])] };
   }
-  // Basketball follows several class years at once, each with its own list.
+  // The class years behind the drop-down each have their own list.
   const classIds = { ...(sent?.classIds ?? {}) };
   for (const [sport, s] of Object.entries(data?.sports ?? {})) {
     for (const c of s.recruitClasses?.classes ?? []) {

@@ -9,7 +9,7 @@ import { searchVideos } from './youtube-search.js';
 import { parseFeed } from './rss.js';
 import { fetchGames, summarizeGames, fetchHighlights } from './espn.js';
 import { fetchRecruits, currentClassYear } from './cfbd.js';
-import { fetchBasketballClasses, basketballClassYear } from './espn-recruits.js';
+import { fetchClasses, classYearFor } from './espn-recruits.js';
 import { fetchText, hashId, titleTokens, titleSimilarity, mentionsName, DAY_MS } from './util.js';
 
 export function classifySport(text) {
@@ -291,10 +291,15 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
   const sportKeys = Object.keys(SPORTS);
   const prevClass = prev?.sports?.football?.recruitClass ?? null;
   const askCfbd = cfbdKey && recruitingDue(prevClass, now);
-  const prevHoops = prev?.sports?.basketball?.recruitClasses ?? null;
-  const askHoops = recruitingDue(prevHoops, now, basketballClassYear(now));
+  // The class years behind the Recruiting page's drop-down. Football's current
+  // class is CFBD's, so the two are asked for together.
+  const loadClasses = async (sport, current = null) => {
+    const before = prev?.sports?.[sport]?.recruitClasses ?? null;
+    if (!(sport === 'football' && askCfbd) && !recruitingDue(before, now, classYearFor(sport, now))) return null;
+    return settle(`${SPORTS[sport].label} recruiting classes`, fetchClasses(sport, { now, prev: before, current, cfbdKey, settle, ...opts }));
+  };
   const askYoutube = youtubeKey && hashtagDue(prev?.hashtagCheckedAt, now);
-  const [official, videosRaw, longFeeds, recruits, hoopsClasses, hashtagRaw, ...perSport] = await Promise.all([
+  const [official, videosRaw, longFeeds, [recruits, footballClasses], hoopsClasses, hashtagRaw, ...perSport] = await Promise.all([
     settle('AuburnTigers.com', loadFeed(OFFICIAL_FEED.url, opts)),
     Promise.all(
       YOUTUBE_CHANNELS.map((c) =>
@@ -306,8 +311,11 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
         settle(`YouTube ${c.name}`, loadFeed(`https://www.youtube.com/feeds/videos.xml?channel_id=${c.id}`, opts)),
       ),
     ),
-    askCfbd ? settle('CFBD recruiting', fetchRecruits({ apiKey: cfbdKey, now, ...opts })) : null,
-    askHoops ? settle('ESPN basketball recruiting', fetchBasketballClasses({ now, prev: prevHoops, settle, ...opts })) : null,
+    (async () => {
+      const current = askCfbd ? await settle('CFBD recruiting', fetchRecruits({ apiKey: cfbdKey, now, ...opts })) : null;
+      return [current, await loadClasses('football', current ?? (prevClass?.year === currentClassYear(now) ? prevClass : null))];
+    })(),
+    loadClasses('basketball'),
     askYoutube
       ? Promise.all(sportKeys.map((sport) =>
           settle(`YouTube hashtags ${sport}`, searchVideos({ apiKey: youtubeKey, query: HASHTAG_SEARCH[sport], now, days: HASHTAG_MAX_AGE_DAYS, ...opts }))))
@@ -343,8 +351,8 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
     const cfg = SPORTS[sport];
     const before = prev?.sports?.[sport] ?? {};
     const [games, googleFeeds, recruitingFeeds] = perSport[i];
-    // Basketball has several class years: { year (the current one), fetchedAt, classes: [...] }
-    const recruitClasses = sport === 'basketball' ? (hoopsClasses ?? before.recruitClasses ?? null) : null;
+    // Several class years: { year (the current one), fetchedAt, classes: [...] }
+    const recruitClasses = (sport === 'football' ? footballClasses : hoopsClasses) ?? before.recruitClasses ?? null;
     const listed = (recruitClasses?.classes ?? []).flatMap((c) => [...c.players, ...c.prospects]);
 
     // --- stories ---
@@ -408,6 +416,7 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       profiles,
       videos,
       hashtagVideos,
+      // Football's current class on its own, for alerts and the Scores page.
       recruitClass: sport === 'football' ? (recruits ?? before.recruitClass ?? null) : null,
       recruitClasses,
     };

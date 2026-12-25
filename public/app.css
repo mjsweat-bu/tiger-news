@@ -357,7 +357,6 @@ a.card:active { border-color: var(--orange); }
   padding: 0.6em 0;
   text-decoration: none;
 }
-.recruit-text { flex: 1; }
 /* Photo beside the name, or above it when the text is too big to fit next to it. */
 .recruit-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; }
 .recruit-main .recruit-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; }
@@ -365,7 +364,7 @@ a.card:active { border-color: var(--orange); }
 .tap-hint { margin: 0.2em 0 0.3em; }
 .stars { color: var(--orange-text); letter-spacing: 0.05em; }
 
-/* a basketball player's picture; his initials show when there isn't one */
+/* a recruit's picture; his initials show when there isn't one */
 .face {
   position: relative;
   flex: none;
@@ -401,7 +400,7 @@ a.card:active { border-color: var(--orange); }
   border: 0.12em solid var(--card-border);
 }
 
-/* class-year drop-down on Basketball > Recruiting */
+/* class-year drop-down on Recruiting */
 .picker { display: block; margin: 0.2em 0 0.8em; font-weight: 800; color: var(--headline); }
 .picker span { display: block; margin-bottom: 0.25em; }
 .picker select {

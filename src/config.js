@@ -42,7 +42,7 @@ export const googleNewsUrl = googleNews;
 
 // Official athletics site: one feed for every sport, each item tagged with <sports>.
 export const OFFICIAL_FEED = { name: 'AuburnTigers.com', url: 'https://auburntigers.com/rss' };
-// Its newest 400 or so stories with their pictures (photos of basketball signees).
+// Its newest 400 or so stories with their pictures (used for photos of signees).
 export const OFFICIAL_SITEMAP = 'https://auburntigers.com/sitemap.xml';
 
 // YouTube channels. The official channel is on the Videos tab; the shows
@@ -140,7 +140,7 @@ export const SEC_TEAMS = [
 ];
 
 // How often to check the recruiting classes. Football's costs 2 calls to
-// CollegeFootballData.com; basketball's (ESPN) is free but about 5 MB. Every 4 hours is about 370 calls a month; the free plan allows 1,000.
+// CollegeFootballData.com; the rest (ESPN) is free but several MB. Every 4 hours is about 370 calls a month; the free plan allows 1,000.
 export const RECRUITING_REFRESH_HOURS = 4;
 
 export const NEWS_MAX_AGE_DAYS = 14;

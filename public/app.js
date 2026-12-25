@@ -7,8 +7,8 @@
 //   #/game/football/<id>            one game: score, highlight clips, ESPN link
 //   #/schedule/football             whole season
 //   #/story/<id>                    one story (where headline-based recruiting alerts land)
-//   #/recruit/<id>                  one football commitment: size, ranks, school, news
-//   #/recruit/basketball/<id>       one basketball commitment or prospect: the same, plus photo
+//   #/recruit/<id>                  one football commitment or prospect: photo, size, ranks, school, news
+//   #/recruit/basketball/<id>       the same for basketball
 //   #/settings
 
 import { socialLinks } from './social.js';
@@ -33,6 +33,8 @@ const POSITION_NAME = {
   DE: 'Defensive end', LB: 'Linebacker', ILB: 'Inside linebacker', OLB: 'Outside linebacker',
   CB: 'Cornerback', S: 'Safety', DB: 'Defensive back', ATH: 'Athlete (more than one position)',
   K: 'Kicker', P: 'Punter', LS: 'Long snapper',
+  // ESPN's own codes, on players from later classes
+  'QB-PP': 'Quarterback (passer)', 'QB-DT': 'Quarterback (runs and passes)', 'TE-H': 'Tight end', 'TE-Y': 'Tight end',
 };
 const HOOPS_POSITION_NAME = {
   PG: 'Point guard', SG: 'Shooting guard', SF: 'Small forward', PF: 'Power forward', C: 'Center', G: 'Guard', F: 'Forward',
@@ -140,7 +142,7 @@ let loadError = null;
 let lastLoaded = 0;
 let renderWaiting = false; // new data arrived while a video was open
 const shown = {}; // list key -> how many items are visible
-let classYear = null; // basketball class picked in the drop-down (null = the current one)
+const classYear = {}; // sport -> class year picked in the drop-down (none = the current one)
 
 const videoOpen = () => Boolean(main.querySelector('video'));
 const pickerOpen = () => document.activeElement?.id === 'class-year';
@@ -405,18 +407,18 @@ const recruitHref = (sport, id) => `#/recruit/${sport === 'basketball' ? 'basket
 
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// One tappable name in a class or prospect list. Only basketball has photos.
+// One tappable name in a class or prospect list.
 function recruitRow(p, sport) {
   const text = `<span class="recruit-text"><span class="name">${esc(p.name)}</span>${p.position ? ` · ${esc(p.position)}` : ''}${p.stars ? ` · ${starsHtml(p.stars)}` : ''}<span class="meta">${esc([p.school, p.hometown].filter(Boolean).join(' · '))}</span></span>`;
   return `<li><a class="recruit-row" href="${recruitHref(sport, p.id)}">
-        ${sport === 'basketball' ? `<span class="recruit-main">${face(p)}${text}</span>` : text}
+        <span class="recruit-main">${face(p)}${text}</span>
         <span class="chevron" aria-hidden="true">›</span>
       </a></li>`;
 }
 
-function recruitClass(rc, sport = 'football') {
+function recruitClass(rc, sport) {
   if (!rc?.players?.length) return '';
-  const key = sport === 'football' ? 'recruit-class' : `recruit-class-${sport}-${rc.year}`;
+  const key = `recruit-class-${sport}-${rc.year}`;
   const n = shown[key] ?? 5;
   const rows = rc.players
     .slice(0, n)
@@ -430,9 +432,12 @@ function recruitClass(rc, sport = 'football') {
 const numbered = (n) => `No. ${n}`;
 
 // The big "where does our class rank" marker at the top of Recruiting.
-function classRankBadge(rc, estimate = 'Estimated from player ratings until the official team ranking is posted') {
+function classRankBadge(rc) {
   const r = rc?.rank;
   if (!r?.national) return '';
+  const estimate = rc.source === 'ESPN'
+    ? "Estimated from ESPN's player grades"
+    : 'Estimated from player ratings until the official team ranking is posted';
   return `<div class="rank-badge" role="group" aria-label="${esc(rc.year)} recruiting class rank">
     <span class="rank-label">${esc(rc.year)} Recruiting Class</span>
     <span class="rank-big">${numbered(r.national)}<span class="rank-in"> in the nation</span></span>
@@ -509,7 +514,7 @@ function scoresSection(sport, s) {
     ${banners()}
     ${parts.join('') || '<p class="empty">No games on the schedule yet.</p>'}
     ${record ? `<p class="record">${esc(record)}</p>` : ''}
-    ${classRankLine(sport === 'football' ? s.recruitClass : hoopsClass(s), sport)}
+    ${classRankLine(classFor(s), sport)}
     <a class="btn" href="#/schedule/${sport}">See the full ${LABEL[sport].toLowerCase()} schedule</a>`;
 }
 
@@ -517,59 +522,56 @@ function newsSection(sport, s) {
   return listSection(`${sport}-news`, 'Top Stories', s.news, storyCard, 'Show more stories') || '<p class="empty">No new stories right now.</p>';
 }
 
-// The basketball class for a year: the current one unless another is asked for.
-const hoopsClass = (s, year = null) => {
-  const all = s?.recruitClasses?.classes ?? [];
-  return all.find((c) => c.year === year) ?? all.find((c) => c.year === s.recruitClasses.year) ?? null;
+// Every class year there is data for. (Football's current class on its own is
+// what news saved before the drop-down existed looks like.)
+const classesOf = (s) =>
+  s?.recruitClasses ?? (s?.recruitClass ? { year: s.recruitClass.year, classes: [{ ...s.recruitClass, prospects: [] }] } : null);
+
+// The class for a year: the current one unless another is asked for.
+const classFor = (s, year = null) => {
+  const all = classesOf(s);
+  return all?.classes.find((c) => c.year === year) ?? all?.classes.find((c) => c.year === all.year) ?? null;
 };
 
-// Drop-down of basketball class years. Its name says what's in each one, so
-// there's no need to open them all.
+// Drop-down of class years. Each choice says what's in it, so there's no need
+// to open them all.
 function classYearPicker(s, selected) {
-  const current = s.recruitClasses.year;
-  const years = s.recruitClasses.classes.filter((c) => c.year === current || c.players.length || c.prospects.length);
+  const { year: current, classes } = classesOf(s);
+  const years = classes.filter((c) => c.year === current || c.players.length || c.prospects.length);
   if (years.length < 2) return '';
   const label = (c) =>
-    `${c.year}: ${c.players.length ? count(c.players.length, 'commitment') : count(c.prospects.length, 'prospect')}`;
+    `${c.year}: ${c.players.length ? count(c.players.length, 'commitment') : count(c.prospectCount ?? c.prospects.length, 'prospect')}`;
   return `<label class="picker"><span>Choose a class year</span>
     <select id="class-year">${years.map((c) => `<option value="${c.year}"${c.year === selected.year ? ' selected' : ''}>${esc(label(c))}</option>`).join('')}</select>
   </label>`;
 }
 
-function prospectList(rc) {
+function prospectList(rc, sport) {
   if (!rc.prospects.length) return '';
-  const key = `prospects-basketball-${rc.year}`;
+  const key = `prospects-${sport}-${rc.year}`;
   const n = shown[key] ?? FIRST_SHOWN;
+  const total = rc.prospectCount ?? rc.prospects.length;
+  const top = total > rc.prospects.length ? ` These are the ${rc.prospects.length} highest rated of ${total}.` : '';
   return `<section aria-label="Prospects Considering Auburn"><h2>Prospects Considering Auburn</h2>
-    <p class="section-note">${esc(rc.year)} players who haven't picked a school yet and have Auburn on their list.</p>
+    <p class="section-note">${esc(rc.year)} players who haven't picked a school yet and have Auburn on their list.${top}</p>
     <div class="card"><p class="meta tap-hint">Tap a name for his details.</p>
-    <ul class="recruit-list">${rc.prospects.slice(0, n).map((p) => recruitRow(p, 'basketball')).join('')}</ul>
+    <ul class="recruit-list">${rc.prospects.slice(0, n).map((p) => recruitRow(p, sport)).join('')}</ul>
     ${rc.prospects.length > n ? `<button class="btn secondary" data-act="more" data-key="${key}">Show more prospects</button>` : ''}</div></section>`;
 }
 
-function hoopsRecruitingSection(s) {
-  const rc = hoopsClass(s, classYear);
-  let cls = '';
-  if (rc) {
-    cls = classYearPicker(s, rc) + classRankBadge(rc, "Estimated from ESPN's player grades")
-      + `<h2>Signing Class</h2>${recruitClass(rc, 'basketball') || `<p class="empty">No one has committed to Auburn's ${esc(rc.year)} class yet.</p>`}`
-      + prospectList(rc);
-  }
-  const targets = listSection('basketball-targets', rc ? 'Prospect News' : 'Prospects Considering Auburn', s.targets, storyCard, 'Show more prospects',
-    "Players who haven't picked a school yet: Auburn offers, visits, and top-school lists.");
-  const news = listSection('basketball-recruiting', cls ? 'Recruiting News' : 'Recruiting & Roster News', s.recruiting, storyCard, 'Show more recruiting news');
-  return cls + targets + news || '<p class="empty">No recruiting news right now.</p>';
-}
-
 function recruitingSection(sport, s) {
-  if (sport === 'basketball') return hoopsRecruitingSection(s);
-  const rc = s.recruitClass;
-  const badge = classRankBadge(rc);
-  const cls = rc?.players?.length ? `<h2>Signing Class</h2>${recruitClass(rc)}` : '';
-  const targets = listSection(`${sport}-targets`, 'Prospects Considering Auburn', s.targets, storyCard, 'Show more prospects',
+  const rc = classFor(s, classYear[sport]);
+  let cls = '';
+  let prospects = '';
+  if (rc) {
+    cls = classYearPicker(s, rc) + classRankBadge(rc)
+      + `<h2>Signing Class</h2>${recruitClass(rc, sport) || `<p class="empty">No one has committed to Auburn's ${esc(rc.year)} class yet.</p>`}`;
+    prospects = prospectList(rc, sport);
+  }
+  const targets = listSection(`${sport}-targets`, prospects ? 'Prospect News' : 'Prospects Considering Auburn', s.targets, storyCard, 'Show more prospects',
     "Players who haven't picked a school yet: Auburn offers, visits, and top-school lists.");
   const news = listSection(`${sport}-recruiting`, cls ? 'Recruiting News' : 'Recruiting & Roster News', s.recruiting, storyCard, 'Show more recruiting news');
-  return badge + cls + targets + news || '<p class="empty">No recruiting news right now.</p>';
+  return cls + prospects + targets + news || '<p class="empty">No recruiting news right now.</p>';
 }
 
 function videosSection(sport, s) {
@@ -715,8 +717,11 @@ function storiesAbout(p, sport) {
     .sort((a, b) => new Date(b.published ?? 0) - new Date(a.published ?? 0));
 }
 
+// Some players list 30 schools; the first eight and a count is plenty.
+const schoolList = (names) => (names.length > 9 ? `${names.slice(0, 8).join(', ')} and ${names.length - 8} more schools` : names.join(', '));
+
 const RECRUIT_STATUS = {
-  signed: 'Signed with Auburn', committed: 'Committed to Auburn', roster: 'On the team now', considering: "Hasn't picked a school yet",
+  signed: 'Signed with Auburn', committed: 'Committed to Auburn', roster: 'On the team now', left: "Signed, but not on Auburn's roster now", considering: "Hasn't picked a school yet",
 };
 
 function recruitView(id, sport) {
@@ -724,24 +729,25 @@ function recruitView(id, sport) {
   const backToRecruiting = `<a class="btn secondary back" href="#/${sport}/recruiting">‹ Back to Recruiting</a>`;
   if (!data) return notReady();
   const inClass = (c) => [...(c?.players ?? []), ...(c?.prospects ?? [])].find((x) => x.id === id);
-  const rc = hoops ? data.sports?.basketball?.recruitClasses?.classes?.find(inClass) : data.sports?.football?.recruitClass;
+  const rc = classesOf(data.sports?.[sport])?.classes.find(inClass);
   const p = inClass(rc);
-  if (!p) return `${backToRecruiting}<p class="empty">That player isn't on Auburn's ${hoops ? 'recruiting' : 'commitment'} list right now.</p>`;
+  if (!p) return `${backToRecruiting}<p class="empty">That player isn't on Auburn's recruiting list right now.</p>`;
   const state = STATE_NAME[p.state] ?? p.state;
+  const fromEspn = rc.source === 'ESPN' || p.id.startsWith('e') || hoops; // football prospects are always ESPN's
   const posName = (hoops ? HOOPS_POSITION_NAME : POSITION_NAME)[p.position];
   const facts = [
     ['Position', p.position && (posName ? `${posName} (${p.position})` : p.position)],
     ['Size', [fmtHeight(p.heightIn), p.weightLb && `${Math.round(p.weightLb)} pounds`].filter(Boolean).join(', ')],
     [p.type === 'JUCO' ? 'College' : 'School', p.school],
     ['Hometown', p.hometown],
-    ['Also considering', p.status === 'considering' ? p.considering?.join(', ') : ''],
+    ['Also considering', p.status === 'considering' ? schoolList(p.considering ?? []) : ''],
     ['Coming from', SCHOOL_TYPE[p.type] && p.type !== 'HighSchool' ? SCHOOL_TYPE[p.type] : ''],
   ].filter(([, v]) => v);
   const ranks = [
     p.rank && `<strong>${numbered(p.rank)}</strong> player in the country`,
     p.positionRank && p.position && `<strong>${numbered(p.positionRank)}</strong> ${esc(posName ? posName.toLowerCase().replace(/ \(.*\)$/, '') : p.position)} in the country`,
     p.stateRank && state && `<strong>${numbered(p.stateRank)}</strong> player in ${esc(state)}`,
-    Number.isFinite(p.rating) && (hoops
+    Number.isFinite(p.rating) && (fromEspn
       ? `ESPN grade: <strong>${Math.round(p.rating * 100)}</strong> out of 100`
       : `Recruiting rating: <strong>${(p.rating * 100).toFixed(1)}</strong> out of 100`),
   ].filter(Boolean);
@@ -756,9 +762,9 @@ function recruitView(id, sport) {
     <p class="recruit-sub">${p.stars ? `${starsHtml(p.stars)} ${p.stars}-star · ` : ''}${RECRUIT_STATUS[p.status] ?? 'Committed to Auburn'} · ${esc(rc.year)} class</p>
     <div class="card"><dl class="facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
     ${ranks.length ? `<h2>How he ranks</h2><div class="card"><ul class="rank-list">${ranks.map((r) => `<li>${r}</li>`).join('')}</ul>
-      <p class="meta">Rankings for the ${esc(rc.year)} class, from ${hoops ? 'ESPN' : 'CollegeFootballData.com'}.</p></div>` : ''}
+      <p class="meta">Rankings for the ${esc(rc.year)} class, from ${fromEspn ? 'ESPN' : 'CollegeFootballData.com'}.</p></div>` : ''}
     ${stories.length ? `<h2>News about him</h2>${stories.map(storyCard).join('')}` : ''}
-    ${p.story ? `<a class="btn primary" href="${esc(safeUrl(p.story.url))}" target="_blank" rel="noopener">Read Auburn's story about him</a>` : ''}
+    ${p.story ? `<a class="btn primary" href="${esc(safeUrl(p.story.url))}" target="_blank" rel="noopener">${hoops ? "Read Auburn's story about him" : "See his page on Auburn's website"}</a>` : ''}
     ${profile ? `<a class="btn primary" href="${esc(safeUrl(profile.url))}" target="_blank" rel="noopener">His 247Sports profile: offers, visits &amp; ratings</a>` : ''}
     ${p.espnUrl ? `<a class="btn" href="${esc(safeUrl(p.espnUrl))}" target="_blank" rel="noopener">See his ESPN recruiting page</a>` : ''}
     <a class="btn" href="${esc(search)}" target="_blank" rel="noopener">Search the web for ${esc(p.name)}</a>
@@ -832,7 +838,7 @@ function settingsView() {
     <h2>Alerts</h2>
     <div id="alerts-panel">${alertsPanel()}</div>
     <h2>About</h2>
-    <p>News from AuburnTigers.com and Google News, scores, highlights and basketball recruiting from ESPN, football recruiting from CollegeFootballData.com, videos from Auburn's YouTube channel, Locked On Auburn and Josh Pate's College Football Show, and YouTube videos tagged #auburnfootball, #WDE and similar. Tiger News is a personal app and is not made by Auburn University.</p>
+    <p>News from AuburnTigers.com and Google News, scores, highlights and basketball recruiting from ESPN, football recruiting from CollegeFootballData.com and ESPN, videos from Auburn's YouTube channel, Locked On Auburn and Josh Pate's College Football Show, and YouTube videos tagged #auburnfootball, #WDE and similar. Tiger News is a personal app and is not made by Auburn University.</p>
     ${backButton()}`;
 }
 
@@ -933,7 +939,7 @@ main.addEventListener('click', async (e) => {
 
 main.addEventListener('change', async (e) => {
   if (e.target.id === 'class-year') {
-    classYear = Number(e.target.value);
+    classYear[route().sport] = Number(e.target.value);
     render({ keepScroll: true });
     document.getElementById('class-year')?.focus({ preventScroll: true }); // stay put for VoiceOver
     return;

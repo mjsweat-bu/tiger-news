@@ -113,7 +113,7 @@ test('buildData adds the class rank and only asks CFBD again when due', async ()
   assert.deepEqual(rc.rank, { national: 2, sec: 2, points: rc.rank.points, estimated: true });
   assert.equal(first.sports.basketball.recruitClass, null);
   assert.ok(Array.isArray(first.sports.football.targets));
-  assert.equal(fetch1.calls.filter((c) => c.url.includes('collegefootballdata')).length, 2);
+  assert.equal(fetch1.calls.filter((c) => c.url.includes('collegefootballdata')).length, 4); // 2 for this class, 2 for last year's
 
   const fetch2 = fakeFetch();
   const later = new Date(NOW.getTime() + 60 * 60e3);
