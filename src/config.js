@@ -29,6 +29,12 @@ export const SPORTS = {
     googleQueries: [
       '"Auburn basketball" OR "Auburn Tigers basketball" OR "Auburn men\'s basketball" when:14d',
     ],
+    // Mostly football news comes back from these, so build.js only keeps the
+    // results that are clearly about basketball (HOOPS_RECRUIT_RE).
+    recruitingQueries: [
+      'Auburn basketball recruiting OR commit OR portal when:14d',
+      'Auburn basketball recruit (offer OR visit OR finalists OR "top schools" OR "commitment date" OR target) when:14d',
+    ],
   },
 };
 
@@ -36,6 +42,8 @@ export const googleNewsUrl = googleNews;
 
 // Official athletics site: one feed for every sport, each item tagged with <sports>.
 export const OFFICIAL_FEED = { name: 'AuburnTigers.com', url: 'https://auburntigers.com/rss' };
+// Its newest 400 or so stories with their pictures (photos of basketball signees).
+export const OFFICIAL_SITEMAP = 'https://auburntigers.com/sitemap.xml';
 
 // YouTube channels. The official channel is on the Videos tab; the shows
 // (Locked On Auburn, Josh Pate) are on the Social Media tab.
@@ -95,6 +103,14 @@ export const SPORT_KEYWORDS = {
 export const RECRUITING_RE =
   /\b(commits?|committed|commitment|decommits?|recruit\w*|auburn offers|receives? (?:an )?offer|(?:official|unofficial) visits?|visits? (?:to )?auburn|signees?|signing day|signs with|re-?signs?|re-?signed|re-?signing|flips?|flipped|portal|transfers?|prospects?|class of 20\d\d|20\d\d class|(?:three|four|five|[345])-star|finalists?|crystal ball|commitment date|decision date|signing class|signing period|signed with|has signed|remaining targets|recruiting targets?)\b/i;
 
+// Google's basketball recruiting results are full of football portal news, so a
+// headline must sound like basketball, and not like football, to be listed
+// (build.js also accepts one that names a player in the basketball classes).
+export const HOOPS_RECRUIT_RE =
+  /\b(basketball|hoops?|hoopers?|(?:point|shooting|combo|lead) guards?|guards?|(?:small|power|stretch) forwards?|forwards?|big man|7-footer|seven-footer|[ps]g|[ps]f|steven pearl|neville arena|march madness)\b/i;
+export const FOOTBALL_RECRUIT_RE =
+  /\b(football|quarterbacks?|qbs?|running backs?|rbs?|wide receivers?|receivers?|wrs?|tight ends?|(?:offensive|defensive|interior|nose) (?:line(?:man|men)?|tackles?|guards?|ends?|backs?)|o-line|d-line|[od]l|[io]ol|ot|edge|pass rushers?|linebackers?|lbs?|cornerbacks?|cbs?|safety|safeties|kickers?|punters?|long snappers?|golesh|bowl)\b/i;
+
 // Recruiting headlines about a player who hasn't picked a school yet (shown
 // under "Prospects Considering Auburn"). A headline that also matches
 // DECIDED_RE (he already committed or signed) stays in the regular list.
@@ -123,8 +139,8 @@ export const SEC_TEAMS = [
   'Missouri', 'Oklahoma', 'Ole Miss', 'South Carolina', 'Tennessee', 'Texas', 'Texas A&M', 'Vanderbilt',
 ];
 
-// How often to ask CollegeFootballData.com for the recruiting class (2 calls
-// each time). Every 4 hours is about 370 calls a month; the free plan allows 1,000.
+// How often to check the recruiting classes. Football's costs 2 calls to
+// CollegeFootballData.com; basketball's (ESPN) is free but about 5 MB. Every 4 hours is about 370 calls a month; the free plan allows 1,000.
 export const RECRUITING_REFRESH_HOURS = 4;
 
 export const NEWS_MAX_AGE_DAYS = 14;

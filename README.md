@@ -14,7 +14,7 @@ has four buttons:
 |---|---|
 | **Scores** | Last result (WIN/LOSS), a **▶ Watch highlights** button, the next game (day, time, TV, bowl), record, full schedule. A LIVE card replaces the last result during games. |
 | **News** | Top stories from AuburnTigers.com and Google News (AL.com, On3, 247Sports, ESPN, Yahoo, SI, local papers). Duplicate stories are merged. |
-| **Recruiting** | The football signing class (from CollegeFootballData), plus commitment, transfer portal and re-signing news. |
+| **Recruiting** | The signing class with its estimated national and SEC rank, a page for each player, and commitment, transfer portal and re-signing news. Football comes from CollegeFootballData. Basketball comes from ESPN and adds a **class-year drop-down** (last year's class through two years ahead), player photos, and the undecided players who have Auburn on their list. |
 | **Videos** | Highlight clips from the last three games, plus Auburn's official YouTube channel. |
 | **Social Media** | Locked On Auburn and Josh Pate's College Football Show (only his Auburn shows, starting at the Auburn part); **#Auburn on YouTube**, the newest videos anyone has tagged #auburnfootball, #WDE, #WarEagle and similar (needs the free YouTube key below); and large buttons that open r/WDE (Auburn's subreddit) in Safari or the Reddit app. |
 
@@ -31,7 +31,8 @@ also follows the iPhone's own *Settings → Display & Brightness → Text Size*.
 - Final scores ("Auburn wins! 31–17"). Tapping opens the game and its highlights.
 - Game starting within the hour, with the TV channel.
 - New commitments to the football class ("New Auburn commitment! ★★★★ EDGE …").
-  For basketball, commitments are spotted in news headlines.
+  Basketball works the same way from ESPN's list, for the current class and later
+  ones. Transfers aren't on that list, so they are spotted in news headlines.
 
 Each kind and each sport can be turned off in Settings.
 

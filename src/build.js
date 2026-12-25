@@ -3,13 +3,14 @@
 import {
   SPORTS, OFFICIAL_FEED, YOUTUBE_CHANNELS, SPORT_KEYWORDS, RECRUITING_RE, EXCLUDE_RE, TARGET_RE, DECIDED_RE,
   RECRUITING_REFRESH_HOURS, PROFILE_SOURCE, PROFILE_RE, AUBURN_VIDEO_RE, MAX_VIDEOS_PER_CHANNEL, LONG_VIDEO_CHANNELS, NEWS_MAX_AGE_DAYS, VIDEO_MAX_AGE_DAYS, MAX_ITEMS_PER_SECTION, googleNewsUrl,
-  HASHTAG_SEARCH, SPORT_HASHTAGS, AUBURN_TITLE_RE, HASHTAG_REFRESH_MINUTES, HASHTAG_MAX_AGE_DAYS, MAX_HASHTAG_VIDEOS,
+  HOOPS_RECRUIT_RE, FOOTBALL_RECRUIT_RE, HASHTAG_SEARCH, SPORT_HASHTAGS, AUBURN_TITLE_RE, HASHTAG_REFRESH_MINUTES, HASHTAG_MAX_AGE_DAYS, MAX_HASHTAG_VIDEOS,
 } from './config.js';
 import { searchVideos } from './youtube-search.js';
 import { parseFeed } from './rss.js';
 import { fetchGames, summarizeGames, fetchHighlights } from './espn.js';
 import { fetchRecruits, currentClassYear } from './cfbd.js';
-import { fetchText, hashId, titleTokens, titleSimilarity, DAY_MS } from './util.js';
+import { fetchBasketballClasses, basketballClassYear } from './espn-recruits.js';
+import { fetchText, hashId, titleTokens, titleSimilarity, mentionsName, DAY_MS } from './util.js';
 
 export function classifySport(text) {
   const f = SPORT_KEYWORDS.football.test(text);
@@ -175,10 +176,18 @@ export function asProfile(story) {
 // keep the ones that name Auburn (the official site is always about Auburn).
 const aboutAuburn = (s) => s.source === OFFICIAL_FEED.name || /\b(auburn|tigers|golesh|war eagle)\b/i.test(s.title);
 
+// Is this really basketball recruiting? `players` are the ones in the class lists.
+export function isHoopsRecruiting(story, players = []) {
+  if (story.source === OFFICIAL_FEED.name) return true; // already sorted by sport
+  // Football first: Auburn's Caleb Williams shares his name with an NFL quarterback.
+  if (FOOTBALL_RECRUIT_RE.test(story.title)) return false;
+  return HOOPS_RECRUIT_RE.test(story.title) || players.some((p) => mentionsName(story.title, p.name));
+}
+
 // The recruiting class changes slowly and CFBD's free plan is 1,000 calls a
 // month, so only ask again every few hours (or when the class year rolls over).
-export function recruitingDue(prevClass, now = new Date()) {
-  if (!prevClass?.fetchedAt || prevClass.year !== currentClassYear(now)) return true;
+export function recruitingDue(prevClass, now = new Date(), year = currentClassYear(now)) {
+  if (!prevClass?.fetchedAt || prevClass.year !== year) return true;
   return now - new Date(prevClass.fetchedAt) >= RECRUITING_REFRESH_HOURS * 3600e3;
 }
 
@@ -282,8 +291,10 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
   const sportKeys = Object.keys(SPORTS);
   const prevClass = prev?.sports?.football?.recruitClass ?? null;
   const askCfbd = cfbdKey && recruitingDue(prevClass, now);
+  const prevHoops = prev?.sports?.basketball?.recruitClasses ?? null;
+  const askHoops = recruitingDue(prevHoops, now, basketballClassYear(now));
   const askYoutube = youtubeKey && hashtagDue(prev?.hashtagCheckedAt, now);
-  const [official, videosRaw, longFeeds, recruits, hashtagRaw, ...perSport] = await Promise.all([
+  const [official, videosRaw, longFeeds, recruits, hoopsClasses, hashtagRaw, ...perSport] = await Promise.all([
     settle('AuburnTigers.com', loadFeed(OFFICIAL_FEED.url, opts)),
     Promise.all(
       YOUTUBE_CHANNELS.map((c) =>
@@ -296,6 +307,7 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       ),
     ),
     askCfbd ? settle('CFBD recruiting', fetchRecruits({ apiKey: cfbdKey, now, ...opts })) : null,
+    askHoops ? settle('ESPN basketball recruiting', fetchBasketballClasses({ now, prev: prevHoops, settle, ...opts })) : null,
     askYoutube
       ? Promise.all(sportKeys.map((sport) =>
           settle(`YouTube hashtags ${sport}`, searchVideos({ apiKey: youtubeKey, query: HASHTAG_SEARCH[sport], now, days: HASHTAG_MAX_AGE_DAYS, ...opts }))))
@@ -305,6 +317,9 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
         settle(`ESPN ${sport}`, fetchGames(sport, SPORTS[sport], opts)),
         Promise.all(
           SPORTS[sport].googleQueries.map((q, i) => settle(`Google News ${sport} #${i + 1}`, loadFeed(googleNewsUrl(q), opts))),
+        ),
+        Promise.all(
+          (SPORTS[sport].recruitingQueries ?? []).map((q, i) => settle(`Google News ${sport} recruiting #${i + 1}`, loadFeed(googleNewsUrl(q), opts))),
         ),
       ]),
     ),
@@ -327,7 +342,10 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
   sportKeys.forEach((sport, i) => {
     const cfg = SPORTS[sport];
     const before = prev?.sports?.[sport] ?? {};
-    const [games, googleFeeds] = perSport[i];
+    const [games, googleFeeds, recruitingFeeds] = perSport[i];
+    // Basketball has several class years: { year (the current one), fetchedAt, classes: [...] }
+    const recruitClasses = sport === 'basketball' ? (hoopsClasses ?? before.recruitClasses ?? null) : null;
+    const listed = (recruitClasses?.classes ?? []).flatMap((c) => [...c.players, ...c.prospects]);
 
     // --- stories ---
     const candidates = [];
@@ -335,6 +353,9 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       for (const it of official) if (it.sports === cfg.officialSport) candidates.push(toStory(it, OFFICIAL_FEED.name));
     }
     for (const feed of googleFeeds) for (const it of feed ?? []) candidates.push(toStory(it, 'Google News'));
+    for (const feed of recruitingFeeds) {
+      candidates.push(...(feed ?? []).map((it) => toStory(it, 'Google News')).filter((s) => asProfile(s) || (isRecruiting(s.title) && isHoopsRecruiting(s, listed))));
+    }
 
     const anyNewsSource = official || googleFeeds.some(Boolean);
     let news = before.news ?? [];
@@ -348,7 +369,8 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       const stories = dedupeStories(all.filter((s) => !asProfile(s)).filter(fresh(now, NEWS_MAX_AGE_DAYS)));
       news = stories.filter((s) => !isRecruiting(s.title)).slice(0, MAX_ITEMS_PER_SECTION);
       // "Auburn eyes a bowl bid" isn't recruiting: only recruiting headlines can be targets.
-      const recruitingAll = stories.filter((s) => isRecruiting(s.title) && aboutAuburn(s));
+      const recruitingAll = stories.filter((s) => isRecruiting(s.title) && aboutAuburn(s)
+        && (sport !== 'basketball' || isHoopsRecruiting(s, listed)));
       targets = recruitingAll.filter((s) => isTarget(s.title)).slice(0, MAX_ITEMS_PER_SECTION);
       recruiting = recruitingAll.filter((s) => !isTarget(s.title)).slice(0, MAX_ITEMS_PER_SECTION);
     }
@@ -387,6 +409,7 @@ export async function buildData({ now = new Date(), fetchImpl = fetch, cfbdKey =
       videos,
       hashtagVideos,
       recruitClass: sport === 'football' ? (recruits ?? before.recruitClass ?? null) : null,
+      recruitClasses,
     };
   });
 

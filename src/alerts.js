@@ -2,7 +2,7 @@
 // what has already been announced. Every alert carries a deep link (`url`)
 // so tapping the notification opens the matching screen in the app.
 import { COMMIT_ALERT_RE } from './config.js';
-import { titleSimilarity, DAY_MS } from './util.js';
+import { titleSimilarity, mentionsName, DAY_MS } from './util.js';
 
 export const DEFAULT_PREFS = {
   final: true, // final scores
@@ -73,7 +73,8 @@ export function newCommitAlert(p, year, sport) {
     sport,
     title: 'New Auburn commitment!',
     body: `${stars}${p.position ? `${p.position} ` : ''}${p.name}${where ? ` (${where})` : ''}`,
-    url: `/#/recruit/${encodeURIComponent(p.id)}`, // his details page
+    // his details page
+    url: `/#/recruit/${sport === 'basketball' ? 'basketball/' : ''}${encodeURIComponent(p.id)}`,
   };
 }
 
@@ -102,10 +103,25 @@ export function computeAlerts(data, sent, now = new Date()) {
       for (const p of rc.players) if (!ids.has(p.id)) out.push(newCommitAlert(p, rc.year, sport));
     }
 
+    // Basketball: the same, for the current class and the ones after it. The
+    // list has no transfers, so headlines still count for players not on it.
+    const hoops = s.recruitClasses;
+    const listed = (hoops?.classes ?? []).flatMap((c) => c.players);
+    for (const c of hoops?.classes ?? []) {
+      const seen = sent?.classIds?.[`${sport}:${c.year}`];
+      if (!seen || c.year < hoops.year) continue;
+      for (const p of c.players) {
+        // Already announced from a headline, before ESPN's list had him?
+        if (seen.includes(p.id) || sentTitles.some((title) => mentionsName(title, p.name))) continue;
+        out.push(newCommitAlert(p, c.year, sport));
+      }
+    }
+
     let recruitCount = 0;
     for (const story of rc?.players?.length ? [] : s.recruiting ?? []) {
       if (recruitCount >= MAX_RECRUIT_ALERTS_PER_RUN) break;
       if (!COMMIT_ALERT_RE.test(story.title)) continue;
+      if (listed.some((p) => mentionsName(story.title, p.name))) continue;
       if (story.published && t - new Date(story.published) > DAY_MS) continue;
       // Same commitment reported by several outlets: only announce it once.
       const already = [...sentTitles, ...out.filter((a) => a._title).map((a) => a._title)].some(
@@ -141,5 +157,13 @@ export function recordSent(sent, alerts, now = new Date(), data = null) {
     const prior = recruits && recruits.year === rc.year ? recruits.ids : [];
     recruits = { year: rc.year, ids: [...new Set([...prior, ...rc.players.map((p) => p.id)])] };
   }
-  return recruits ? { ids, titles, recruits } : { ids, titles };
+  // Basketball follows several class years at once, each with its own list.
+  const classIds = { ...(sent?.classIds ?? {}) };
+  for (const [sport, s] of Object.entries(data?.sports ?? {})) {
+    for (const c of s.recruitClasses?.classes ?? []) {
+      const key = `${sport}:${c.year}`;
+      classIds[key] = [...new Set([...(classIds[key] ?? []), ...c.players.map((p) => p.id)])];
+    }
+  }
+  return { ids, titles, ...(recruits && { recruits }), ...(Object.keys(classIds).length && { classIds }) };
 }
