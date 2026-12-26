@@ -73,7 +73,7 @@ test('a failed source keeps the previous data instead of going blank', async () 
     prev: first,
     fetchImpl: fakeFetch({ 'site.api.espn.com': 503, 'news.google.com': 503, 'auburntigers.com': 503 }),
   });
-  assert.equal(second.errors.length, 2 + 4 + 1); // ESPN per sport, 4 Google queries, official site
+  assert.equal(second.errors.length, 2 + 6 + 1); // ESPN per sport, 6 Google queries, official site
   assert.deepEqual(second.sports.football.videos, first.sports.football.videos); // YouTube still worked
   assert.deepEqual(second.sports.football.games, first.sports.football.games);
   assert.deepEqual(second.sports.basketball.news, first.sports.basketball.news);
@@ -113,7 +113,7 @@ test('buildData adds the class rank and only asks CFBD again when due', async ()
   assert.deepEqual(rc.rank, { national: 2, sec: 2, points: rc.rank.points, estimated: true });
   assert.equal(first.sports.basketball.recruitClass, null);
   assert.ok(Array.isArray(first.sports.football.targets));
-  assert.equal(fetch1.calls.filter((c) => c.url.includes('collegefootballdata')).length, 2);
+  assert.equal(fetch1.calls.filter((c) => c.url.includes('collegefootballdata')).length, 4); // 2 for this class, 2 for last year's
 
   const fetch2 = fakeFetch();
   const later = new Date(NOW.getTime() + 60 * 60e3);

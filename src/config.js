@@ -29,6 +29,12 @@ export const SPORTS = {
     googleQueries: [
       '"Auburn basketball" OR "Auburn Tigers basketball" OR "Auburn men\'s basketball" when:14d',
     ],
+    // Mostly football news comes back from these, so build.js only keeps the
+    // results that are clearly about basketball (HOOPS_RECRUIT_RE).
+    recruitingQueries: [
+      'Auburn basketball recruiting OR commit OR portal when:14d',
+      'Auburn basketball recruit (offer OR visit OR finalists OR "top schools" OR "commitment date" OR target) when:14d',
+    ],
   },
 };
 
@@ -36,8 +42,11 @@ export const googleNewsUrl = googleNews;
 
 // Official athletics site: one feed for every sport, each item tagged with <sports>.
 export const OFFICIAL_FEED = { name: 'AuburnTigers.com', url: 'https://auburntigers.com/rss' };
+// Its newest 400 or so stories with their pictures (used for photos of signees).
+export const OFFICIAL_SITEMAP = 'https://auburntigers.com/sitemap.xml';
 
-// YouTube channels, shown in this order on the Videos tab.
+// YouTube channels. The official channel is on the Videos tab; the shows
+// (Locked On Auburn, Josh Pate) are on the Social Media tab.
 //   sport:       'auto' = sort each video by its words (videos that fit neither sport are skipped);
 //                otherwise the sport to use when the words don't say.
 //   auburnOnly:  a national show: keep only videos about Auburn (title, or a chapter in the description).
@@ -62,6 +71,25 @@ export const LONG_VIDEO_CHANNELS = [
 export const AUBURN_VIDEO_RE = /\b(auburn|golesh|war eagle|jordan[- ]hare|iron bowl)\b/i;
 export const MAX_VIDEOS_PER_CHANNEL = 12;
 
+// YouTube videos with Auburn hashtags, on the Social Media tab (src/youtube-search.js).
+// Needs YOUTUBE_API_KEY. `|` means OR in a YouTube search.
+export const HASHTAG_SEARCH = {
+  football: '#auburnfootball|#wde|#wareagle|#auburntigers|#auburn',
+  basketball: '#auburnbasketball|#auburnhoops|#wde|#wareagle|#auburntigers|#auburn',
+};
+// Hashtags that say the sport on their own (others, like #wde, need the words to say it).
+export const SPORT_HASHTAGS = {
+  football: /#auburnfootball\b/i,
+  basketball: /#auburn(?:basketball|hoops|mbb)\b/i,
+};
+// A hashtag video must show it's about Auburn in its title: a description
+// stuffed with every SEC school's hashtag isn't enough.
+export const AUBURN_TITLE_RE = /\b(auburn|golesh|war eagle|jordan[- ]hare|iron bowl|neville arena)\b|#(?:auburn\w*|wde|wareagle)\b/i;
+// The free API quota is 10,000 units a day; one check of both sports is 202.
+export const HASHTAG_REFRESH_MINUTES = 60;
+export const HASHTAG_MAX_AGE_DAYS = 14;
+export const MAX_HASHTAG_VIDEOS = 30;
+
 // Words that decide which tab a mixed-sport item (YouTube) belongs in.
 export const SPORT_KEYWORDS = {
   football:
@@ -74,6 +102,14 @@ export const SPORT_KEYWORDS = {
 // "Recruiting & Roster" section instead of Top Stories).
 export const RECRUITING_RE =
   /\b(commits?|committed|commitment|decommits?|recruit\w*|auburn offers|receives? (?:an )?offer|(?:official|unofficial) visits?|visits? (?:to )?auburn|signees?|signing day|signs with|re-?signs?|re-?signed|re-?signing|flips?|flipped|portal|transfers?|prospects?|class of 20\d\d|20\d\d class|(?:three|four|five|[345])-star|finalists?|crystal ball|commitment date|decision date|signing class|signing period|signed with|has signed|remaining targets|recruiting targets?)\b/i;
+
+// Google's basketball recruiting results are full of football portal news, so a
+// headline must sound like basketball, and not like football, to be listed
+// (build.js also accepts one that names a player in the basketball classes).
+export const HOOPS_RECRUIT_RE =
+  /\b(basketball|hoops?|hoopers?|(?:point|shooting|combo|lead) guards?|guards?|(?:small|power|stretch) forwards?|forwards?|big man|7-footer|seven-footer|[ps]g|[ps]f|steven pearl|neville arena|march madness)\b/i;
+export const FOOTBALL_RECRUIT_RE =
+  /\b(football|quarterbacks?|qbs?|running backs?|rbs?|wide receivers?|receivers?|wrs?|tight ends?|(?:offensive|defensive|interior|nose) (?:line(?:man|men)?|tackles?|guards?|ends?|backs?)|o-line|d-line|[od]l|[io]ol|ot|edge|pass rushers?|linebackers?|lbs?|cornerbacks?|cbs?|safety|safeties|kickers?|punters?|long snappers?|golesh|bowl)\b/i;
 
 // Recruiting headlines about a player who hasn't picked a school yet (shown
 // under "Prospects Considering Auburn"). A headline that also matches
@@ -103,8 +139,8 @@ export const SEC_TEAMS = [
   'Missouri', 'Oklahoma', 'Ole Miss', 'South Carolina', 'Tennessee', 'Texas', 'Texas A&M', 'Vanderbilt',
 ];
 
-// How often to ask CollegeFootballData.com for the recruiting class (2 calls
-// each time). Every 4 hours is about 370 calls a month; the free plan allows 1,000.
+// How often to check the recruiting classes. Football's costs 2 calls to
+// CollegeFootballData.com; the rest (ESPN) is free but several MB. Every 4 hours is about 370 calls a month; the free plan allows 1,000.
 export const RECRUITING_REFRESH_HOURS = 4;
 
 export const NEWS_MAX_AGE_DAYS = 14;

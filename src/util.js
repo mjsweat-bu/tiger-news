@@ -90,6 +90,27 @@ export function titleSimilarity(a, b) {
   return inter / (A.size + B.size - inter);
 }
 
+const NAME_SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v']);
+
+// Words of a name or headline without accents or punctuation: "Rubštavičius" -> "rubstavicius".
+const plainWords = (s) =>
+  String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+// "Jason Gardner Jr." -> { first: 'jason', last: 'gardner' }
+export function nameKey(name) {
+  const words = plainWords(name).filter((w, i) => i === 0 || !NAME_SUFFIX.has(w));
+  return { first: words[0] ?? '', last: words.length > 1 ? words[words.length - 1] : '' };
+}
+
+// Does a headline name this player? First name, then last name within a couple of
+// words, so 'Jason "Dink" Gardner Jr.' counts as Jason Gardner.
+export function mentionsName(text, name) {
+  const { first, last } = nameKey(name);
+  if (!first || !last) return false;
+  const words = plainWords(text);
+  return words.some((w, i) => w === first && words.slice(i + 1, i + 4).includes(last));
+}
+
 export function toIso(dateLike) {
   if (!dateLike) return null;
   const d = new Date(dateLike);

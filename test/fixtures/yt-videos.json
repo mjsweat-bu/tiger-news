@@ -1,0 +1,128 @@
+{
+ "kind": "youtube#videoListResponse",
+ "items": [
+  {
+   "id": "fan1",
+   "snippet": {
+    "publishedAt": "2026-12-13T18:00:00Z",
+    "channelId": "UCfan1",
+    "title": "Auburn Spring QB Battle Breakdown #auburnfootball #wde",
+    "description": "Film study of the Auburn QB room.",
+    "channelTitle": "Tiger Film Room",
+    "tags": [],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT12M4S"
+   }
+  },
+  {
+   "id": "fan2",
+   "snippet": {
+    "publishedAt": "2026-12-13T12:00:00Z",
+    "channelId": "UCfan2",
+    "title": "Golesh just landed ANOTHER one #wareagle #shorts",
+    "description": "",
+    "channelTitle": "War Eagle Daily",
+    "tags": [
+     "auburn football",
+     "recruiting"
+    ],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT45S"
+   }
+  },
+  {
+   "id": "hoops1",
+   "snippet": {
+    "publishedAt": "2026-12-12T20:00:00Z",
+    "channelId": "UCfan3",
+    "title": "Auburn's Bench Is DEEP This Year",
+    "description": "Breaking down the rotation #auburnbasketball #wde",
+    "channelTitle": "Hoops Talk",
+    "tags": [],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT1H2M5S"
+   }
+  },
+  {
+   "id": "hair1",
+   "snippet": {
+    "publishedAt": "2026-12-13T10:00:00Z",
+    "channelId": "UCfan4",
+    "title": "My Auburn hair transformation #auburn",
+    "description": "Copper to auburn hair color #hair",
+    "channelTitle": "Beauty by Kay",
+    "tags": [],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT8M3S"
+   }
+  },
+  {
+   "id": "bama1",
+   "snippet": {
+    "publishedAt": "2026-12-13T09:00:00Z",
+    "channelId": "UCfan5",
+    "title": "Alabama's Bowl Prep Update",
+    "description": "#rolltide #auburn #lsu #georgia #sec #football",
+    "channelTitle": "Bama Chat",
+    "tags": [],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT8M3S"
+   }
+  },
+  {
+   "id": "lo1",
+   "snippet": {
+    "publishedAt": "2026-12-13T08:00:00Z",
+    "channelId": "UCKTcopY1j-6o5XxlcPyl7Fg",
+    "title": "Auburn Got Some Great News #auburnfootball",
+    "description": "Locked On Auburn daily",
+    "channelTitle": "Locked On Auburn",
+    "tags": [],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT8M3S"
+   }
+  },
+  {
+   "id": "live1",
+   "snippet": {
+    "publishedAt": "2026-12-15T15:00:00Z",
+    "channelId": "UCfan6",
+    "title": "LIVE: Auburn Football Signing Day Show #wde",
+    "description": "",
+    "channelTitle": "Tiger Live",
+    "tags": [],
+    "liveBroadcastContent": "upcoming"
+   },
+   "contentDetails": {
+    "duration": "P0D"
+   }
+  },
+  {
+   "id": "other1",
+   "snippet": {
+    "publishedAt": "2026-12-11T09:00:00Z",
+    "channelId": "UCfan7",
+    "title": "Auburn High football state title highlights #auburn",
+    "description": "",
+    "channelTitle": "Prep Zone",
+    "tags": [],
+    "liveBroadcastContent": "none"
+   },
+   "contentDetails": {
+    "duration": "PT8M3S"
+   }
+  }
+ ]
+}

@@ -14,8 +14,9 @@ has four buttons:
 |---|---|
 | **Scores** | Last result (WIN/LOSS), a **▶ Watch highlights** button, the next game (day, time, TV, bowl), record, full schedule. A LIVE card replaces the last result during games. |
 | **News** | Top stories from AuburnTigers.com and Google News (AL.com, On3, 247Sports, ESPN, Yahoo, SI, local papers). Duplicate stories are merged. |
-| **Recruiting** | The football signing class (from CollegeFootballData), plus commitment, transfer portal and re-signing news. |
+| **Recruiting** | A **class-year drop-down** (last year's class through two years ahead), then that class's national and SEC rank, its signees with photos, a page for each player, and the undecided players who have Auburn on their list. Below that, commitment, transfer portal and re-signing news. Football's current and last class come from CollegeFootballData; later classes and all of basketball come from ESPN, whose class ranks are marked "About" because they are estimates. Football signees missing from CollegeFootballData are added from their pages on AuburnTigers.com. |
 | **Videos** | Highlight clips from the last three games, plus Auburn's official YouTube channel. |
+| **Social Media** | Locked On Auburn and Josh Pate's College Football Show (only his Auburn shows, starting at the Auburn part); **#Auburn on YouTube**, the newest videos anyone has tagged #auburnfootball, #WDE, #WarEagle and similar (needs the free YouTube key below); and large buttons that open r/WDE (Auburn's subreddit) in Safari or the Reddit app. |
 
 Highlight clips come from ESPN. They play in the iPhone's own full-screen
 player, with big controls and captions, and need no ESPN login. They usually
@@ -30,7 +31,8 @@ also follows the iPhone's own *Settings → Display & Brightness → Text Size*.
 - Final scores ("Auburn wins! 31–17"). Tapping opens the game and its highlights.
 - Game starting within the hour, with the TV channel.
 - New commitments to the football class ("New Auburn commitment! ★★★★ EDGE …").
-  For basketball, commitments are spotted in news headlines.
+  Basketball works the same way from ESPN's list, for the current class and later
+  ones. Transfers aren't on that list, so they are spotted in news headlines.
 
 Each kind and each sport can be turned off in Settings.
 
@@ -120,6 +122,30 @@ It's safe to run again if anything stops halfway.
 Repeat step 5 on that phone. Alerts need **iOS 16.4 or newer**: check
 *Settings → General → About → iOS Version*.
 
+### 7. Optional: turn on the #Auburn videos (free YouTube key, about 5 minutes)
+
+YouTube has no feed for a hashtag, so this one section uses Google's YouTube
+Data API. The free quota is 10,000 units a day. Tiger News searches once an
+hour (about 4,850 units a day), and no billing or card is needed.
+
+1. Go to **https://console.cloud.google.com/** and sign in with a Google account.
+2. Click the project picker at the top → **New Project** → name it
+   `tiger-news` → **Create**, then make sure it's selected.
+3. Open **https://console.cloud.google.com/apis/library/youtube.googleapis.com**
+   → **Enable**.
+4. Go to **APIs & Services → Credentials → Create credentials → API key**.
+   Copy the key.
+5. Click the new key → **API restrictions → Restrict key** → tick
+   **YouTube Data API v3** → **Save**.
+6. Add it to `tiger-news/api.env`:
+   ```
+   YOUTUBE_API_KEY=paste-the-key-here
+   ```
+7. Save it for GitHub: `npm run setup` (or just
+   `gh secret set YOUTUBE_API_KEY` and paste it), then `npm run refresh:now`.
+
+Without the key, everything else still works; that section stays hidden.
+
 ### Later
 
 | Task | How |
@@ -127,7 +153,8 @@ Repeat step 5 on that phone. Alerts need **iOS 16.4 or newer**: check
 | Publish code changes | `npm run setup` again (commits, pushes and republishes) |
 | Check the news right now | `npm run refresh:now` (or the repo's **Actions** tab → *Refresh news* → *Run workflow*) |
 | See whether checks are running | the repo's **Actions** tab, or `gh run list` |
-| Change the CFBD key | edit `api.env`, then `npm run setup` |
+| Change the CFBD or YouTube key | edit `api.env`, then `npm run setup` |
+| Change the hashtags | `HASHTAG_SEARCH` in `src/config.js` |
 
 **Staying free:**
 - GitHub Actions minutes are unlimited for public repos.
@@ -145,12 +172,13 @@ Repeat step 5 on that phone. Alerts need **iOS 16.4 or newer**: check
 ```bash
 npm install
 npm start          # http://localhost:8080 (alerts need the https version)
-npm test           # 60 tests; no network needed
+npm test           # 90 tests; no network needed
 ```
 
 The local server reads `api.env` (the CFBD key: `CFBD_API_KEY=…`, or
 `API_KEY=…` with `API_BASE_URL=https://api.collegefootballdata.com`) and an
-optional `.env` (`PORT`, `SITE_URL`). Both are git-ignored. `.data/` holds the
+optional `.env` (`PORT`, `SITE_URL`). Add `YOUTUBE_API_KEY=…` to `api.env`
+for the hashtag videos. Both are git-ignored. `.data/` holds the
 local copy of the news and the keys, and is also git-ignored.
 
 ## How it works
@@ -160,6 +188,7 @@ src/config.js    sources, keywords, sports
 src/rss.js       RSS/Atom parsing
 src/espn.js      scores, schedules and highlight clips (ESPN public API)
 src/cfbd.js      football signing class (optional, needs the CFBD key)
+src/youtube-search.js  #Auburn hashtag videos (optional, needs the YouTube key)
 src/build.js     fetch everything -> one JSON document; failed sources keep old data
 src/alerts.js    what's new since last time -> notifications with deep links
 src/webpush.js   Web Push encryption + VAPID on WebCrypto (no native deps)
@@ -174,11 +203,16 @@ scripts/refresh-job.mjs        the news check GitHub Actions runs
 scripts/setup.mjs              one-time setup of Cloudflare + GitHub
 server/dev.js    local server with the same API (and its own timer)
 public/          the app: index.html, app.js, app.css, sw.js (service worker)
+public/update.js reloads an app that was left open once a new version is
+                 deployed: on coming back to it, or on going to another page
 ```
 
 ## Not included
 
-- **Reddit.** Reddit now blocks anonymous access, and its API needs approval.
+- **Reddit posts inside the app.** Reddit ended RSS feeds in November 2026,
+  stopped taking new API requests on October 31, 2026, and ends the rest of
+  its public API in March 2027. The Social Media section links to r/WDE
+  instead (public/social.js).
 - **X / Instagram.** Their APIs are paid or closed.
 - **Full game replays.** These need an ESPN+ or TV-provider login.
 - **Reader mode and read-aloud for full articles.** These need article text

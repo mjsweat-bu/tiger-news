@@ -357,10 +357,70 @@ a.card:active { border-color: var(--orange); }
   padding: 0.6em 0;
   text-decoration: none;
 }
-.recruit-text { flex: 1; }
+/* Photo beside the name, or above it when the text is too big to fit next to it. */
+.recruit-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; }
+.recruit-main .recruit-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; }
 .chevron { font-size: 1.8em; font-weight: 800; line-height: 1; color: var(--orange-text); }
 .tap-hint { margin: 0.2em 0 0.3em; }
 .stars { color: var(--orange-text); letter-spacing: 0.05em; }
+
+/* a recruit's picture; his initials show when there isn't one */
+.face {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.4em;
+  height: 3.4em;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--navy);
+  color: #ffffff;
+  border: 0.12em solid var(--orange);
+  font-weight: 800;
+}
+.face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  background: #ffffff; /* headshots have a clear background */
+}
+.recruit-photo {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  margin: 0.4em 0 0.6em;
+  border-radius: 0.6em;
+  background: #ffffff;
+  border: 0.12em solid var(--card-border);
+}
+
+/* class-year drop-down on Recruiting */
+.picker { display: block; margin: 0.2em 0 0.8em; font-weight: 800; color: var(--headline); }
+.picker span { display: block; margin-bottom: 0.25em; }
+.picker select {
+  width: 100%;
+  min-height: 3em;
+  padding: 0.4em 2.2em 0.4em 0.7em;
+  font: inherit;
+  color: var(--text);
+  border: 0.15em solid var(--orange);
+  border-radius: 0.6em;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--card);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--orange-text) 50%),
+    linear-gradient(135deg, var(--orange-text) 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-size: 0.45em 0.45em;
+  background-position: right 1.2em center, right 0.75em center;
+}
 
 .section-note { color: var(--muted); margin: 0 0 0.5em; }
 .chapter { display: block; margin-top: 0.3em; font-weight: 700; color: var(--headline); }
@@ -381,6 +441,7 @@ a.card:active { border-color: var(--orange); }
 .rank-badge .rank-label { font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.9em; }
 .rank-badge .rank-big { font-size: 2.1em; font-weight: 900; color: var(--orange); line-height: 1.15; }
 .rank-badge .rank-in { font-size: 0.5em; font-weight: 800; color: #ffffff; }
+.rank-badge .rank-in.own-line { display: block; } /* "About No. 41" fills the line */
 .rank-badge .rank-sec { font-size: 1.2em; font-weight: 800; }
 .rank-badge .meta { color: #dfe5ee; }
 
@@ -430,6 +491,9 @@ a.card:active { border-color: var(--orange); }
   text-align: center;
   text-decoration: none;
 }
+
+/* Five sections: the last one (Social Media) gets the whole row. */
+.section-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .section-btn[aria-current="page"] {
   background: var(--navy);

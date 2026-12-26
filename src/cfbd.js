@@ -89,8 +89,7 @@ export function classPlayers(rows, team) {
     .sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || (a.rank ?? 1e9) - (b.rank ?? 1e9));
 }
 
-export async function fetchRecruits({ apiKey, now = new Date(), team = 'Auburn', ...opts }) {
-  const year = currentClassYear(now);
+export async function fetchRecruits({ apiKey, now = new Date(), team = 'Auburn', year = currentClassYear(now), ...opts }) {
   const headers = { Authorization: `Bearer ${apiKey}` };
   const base = 'https://api.collegefootballdata.com/recruiting';
   const [rows, teamRanks] = await Promise.all([
