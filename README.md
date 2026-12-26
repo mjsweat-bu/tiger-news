@@ -203,6 +203,8 @@ scripts/refresh-job.mjs        the news check GitHub Actions runs
 scripts/setup.mjs              one-time setup of Cloudflare + GitHub
 server/dev.js    local server with the same API (and its own timer)
 public/          the app: index.html, app.js, app.css, sw.js (service worker)
+public/update.js reloads an app that was left open once a new version is
+                 deployed: on coming back to it, or on going to another page
 ```
 
 ## Not included

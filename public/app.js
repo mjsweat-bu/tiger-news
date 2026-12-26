@@ -12,6 +12,7 @@
 //   #/settings
 
 import { socialLinks } from './social.js';
+import { watchForUpdate } from './update.js';
 
 const SPORTS = ['football', 'basketball'];
 const LABEL = { football: 'Football', basketball: 'Basketball' };
@@ -959,18 +960,39 @@ main.addEventListener('change', async (e) => {
   }
 });
 
-window.addEventListener('hashchange', () => render());
+// A newer version of the app itself: loaded when he comes back to the app or
+// goes to another page, never in the middle of reading or watching something.
+const update = watchForUpdate({
+  get: async (path) => {
+    const res = await fetch(path, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
+  },
+  storage: sessionStorage,
+  reload: () => location.reload(),
+});
+
+window.addEventListener('hashchange', () => {
+  if (!update.apply()) render();
+});
 
 // Reload when the app comes back to the screen, and keep scores fresh while open.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (Date.now() - lastLoaded > 60_000) loadData();
-  else if (renderWaiting && !videoOpen()) render({ keepScroll: true });
+  if (Date.now() - lastLoaded > 60_000) {
+    loadData();
+    update.check().then(() => {
+      if (!videoOpen() && !pickerOpen()) update.apply();
+    });
+  } else if (renderWaiting && !videoOpen()) render({ keepScroll: true });
 });
 setInterval(() => {
   if (document.visibilityState !== 'visible') return;
   const age = Date.now() - lastLoaded;
-  if ((anyLive() && age > 60_000) || age > 5 * 60_000) loadData();
+  if ((anyLive() && age > 60_000) || age > 5 * 60_000) {
+    loadData();
+    update.check();
+  }
 }, 30_000);
 
 // ---------- start ----------

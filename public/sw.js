@@ -1,7 +1,7 @@
 // Service worker: shows push notifications, opens the right screen when one
 // is tapped, and keeps a copy of the app + latest news for weak signal.
-const CACHE = 'tiger-news-v5';
-const SHELL = ['/', '/app.css', '/app.js', '/social.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const CACHE = 'tiger-news-v6';
+const SHELL = ['/', '/app.css', '/app.js', '/social.js', '/update.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
